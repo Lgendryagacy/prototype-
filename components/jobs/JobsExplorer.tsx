@@ -9,6 +9,7 @@ import {
   Bookmark,
   Share2,
   Filter,
+  ArrowLeft,
   ArrowRight,
   Building2,
   ExternalLink,
@@ -304,7 +305,7 @@ export const JobsExplorer: React.FC<JobsExplorerProps> = ({ navigate, currentUse
   ];
 
   return (
-    <div className="w-full min-h-screen bg-[#F8FAFC] dark:bg-[#080B11] text-slate-900 dark:text-slate-100 pt-20 pb-28 font-sans selection:bg-blue-600 selection:text-white">
+    <div className="w-full min-h-screen bg-[#F8FAFC] dark:bg-[#080B11] text-slate-900 dark:text-slate-100 pt-0 pb-16 font-sans selection:bg-blue-600 selection:text-white">
       
       {/* 1. ATMOSPHERIC HERO BANNER */}
       <section className="relative overflow-hidden bg-gradient-to-b from-[#0F172A] via-[#0D1424] to-[#080B11] text-white border-b border-slate-800/80 pt-12 pb-16 px-4 sm:px-6 lg:px-8 shadow-2xl">
@@ -315,13 +316,25 @@ export const JobsExplorer: React.FC<JobsExplorerProps> = ({ navigate, currentUse
         <div className="relative max-w-7xl mx-auto space-y-8">
           {/* Top Breadcrumb & Trust Tag */}
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-400/25 text-blue-300 font-medium backdrop-blur-md">
-              <span className="w-2 h-2 rounded-full bg-blue-400 animate-ping" />
-              <span>FOGSLY FREELANCE & TASKER HUB</span>
-              <span className="text-slate-500">•</span>
-              <span className="text-emerald-400 font-semibold flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5" /> 100% Escrow Protected
-              </span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => navigate('home')}
+                aria-label="Back to FOGSLY landing page"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-semibold transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Home</span>
+              </button>
+
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-400/25 text-blue-300 font-medium backdrop-blur-md">
+                <span className="w-2 h-2 rounded-full bg-blue-400 animate-ping" />
+                <span>FOGSLY FREELANCE & TASKER HUB</span>
+                <span className="text-slate-500">•</span>
+                <span className="text-emerald-400 font-semibold flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5" /> 100% Escrow Protected
+                </span>
+              </div>
             </div>
 
             <div className="flex items-center gap-2 text-slate-400">
@@ -967,7 +980,18 @@ export const JobsExplorer: React.FC<JobsExplorerProps> = ({ navigate, currentUse
                 <span>{savedJobIds.includes(selectedJobForDetail.id) ? 'Saved' : 'Save'}</span>
               </button>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => {
+                    const j = selectedJobForDetail;
+                    setSelectedJobForDetail(null);
+                    navigate(`community?attachJob=${encodeURIComponent(j.id)}`);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/30 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors cursor-pointer"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>Discuss in Community</span>
+                </button>
                 <button
                   onClick={() => setSelectedJobForDetail(null)}
                   className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"

@@ -1,1482 +1,4156 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { 
-  Plus, 
-  HelpCircle, 
-  BarChart2, 
-  MessageSquare, 
-  Briefcase, 
-  Users, 
-  ArrowUp,
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { motion } from 'motion/react';
+import {
+  Bell,
+  Plus,
   Search,
-  CheckCircle2,
+  Sparkles,
+  Flame,
+  Clock,
+  Menu,
   X,
-  Check,
-  Coins,
+  Home,
+  Users,
+  MessageSquare,
+  Trophy,
+  User,
+  LogIn,
   ShieldCheck,
-  ArrowRight
+  Briefcase,
+  ArrowUpRight,
+  HelpCircle,
+  Image as ImageIcon,
+  FileText,
+  Tag,
+  ChevronDown,
+  Info,
+  Monitor,
+  Mail,
+  BarChart2,
+  BadgeCheck,
+  ArrowLeft,
+  ArrowLeftRight,
+  LogOut,
+  Settings,
+  Calendar,
 } from 'lucide-react';
-import { 
-  CommunityPost, 
-  CommunityCategoryTab, 
-  CommunitySortOption, 
-  CommunityViewMode,
+import { toast } from 'react-hot-toast';
+import { Route } from '../types';
+import { JobItem } from '../components/jobs/jobsData';
+import { EventItem } from '../components/events/eventsData';
+import {
+  CommunityAnalyticsEvent,
+  CommunityAppeal,
+  CommunityAuthor,
+  CommunityCategory,
+  CommunityComment,
+  CommunityConnectionRecord,
+  CommunityConversation,
+  CommunityFeedTab,
+  CommunityFollow,
+  CommunityMediaItem,
+  CommunityMention,
+  CommunityMessage,
+  CommunityNavSection,
   CommunityNotification,
-  CommunityConnection,
-  CommunityAuthor 
+  CommunityOpportunityAttachment,
+  CommunityPoll,
+  CommunityPost,
+  CommunityPostType,
+  CommunityReport,
+  CommunitySortBy,
+  CommunityUserSettings,
+  EventPromotionCampaign,
+  ModerationAuditLog,
+  OpportunityRating,
+  PromotionPackage,
+  ReactionType,
+  ReportReason,
+  ReportStatus,
+  ResolvedOpportunityPreview,
+  UserModerationStatus,
 } from '../components/community/types';
-import { 
-  getStoredPosts, 
-  saveStoredPosts, 
-  getStoredPendingPosts, 
-  saveStoredPendingPosts,
-  getStoredNotifications,
-  saveStoredNotifications,
-  getStoredConnections,
-  saveStoredConnections,
-} from '../components/community/communityData';
-import { CommunityHeader } from '../components/community/CommunityHeader';
+import {
+  COLLECTIONS,
+  cacheCollectionLocally,
+  loadCachedCollection,
+  computeTopPeopleLeaderboard,
+  deleteCommunityDocument,
+  fetchLiveFogEvents,
+  fetchLiveFogJobs,
+  getConversationId,
+  isCommunityAdmin,
+  loadSeedDefaults,
+  rankForYouPosts,
+  rankLatestPosts,
+  rankTrendingPosts,
+  recordAnalyticsEvent,
+  saveCommunityDocument,
+  subscribeCollection,
+  verifyAdminInFirestore,
+} from '../firebase/services/communityService';
+import { signIn } from '../firebase/services/authService';
+import { CommunitySidebarLeft } from '../components/community/CommunitySidebarLeft';
 import { CommunitySidebarRight } from '../components/community/CommunitySidebarRight';
+import { CreatePostPage } from '../components/community/CreatePostPage';
 import { PostCard } from '../components/community/PostCard';
-import { CreatePostModal } from '../components/community/CreatePostModal';
-import { AdminModerationModal } from '../components/community/AdminModerationModal';
-import { UserProfileModal } from '../components/community/UserProfileModal';
+import { ShareToConnectionModal } from '../components/community/ShareToConnectionModal';
 import { ReportModal } from '../components/community/ReportModal';
-import { OpportunityDetailModal } from '../components/community/OpportunityDetailModal';
-import { EventDetailModal } from '../components/community/EventDetailModal';
-import { CommunityPostSkeleton } from '../components/common/FeedSkeletons';
-import { RealtimeNotificationBanner } from '../components/community/RealtimeNotificationBanner';
-import { CommunityGlobalSearchBar, SearchFilterMode } from '../components/community/CommunityGlobalSearchBar';
-import { playNotificationChime } from '../utils/soundUtils';
+import { CommunityMessagesPanel } from '../components/community/CommunityMessagesPanel';
+import { OpportunityRatingsModal } from '../components/community/OpportunityRatingsModal';
+import { TopPeopleView } from '../components/community/TopPeopleView';
+import { PromoteEventView } from '../components/community/PromoteEventModal';
+import { VerifiedPerksView, VerifiedMembershipState } from '../components/community/VerifiedPerksView';
+import { buildMemberSeedEcosystem } from '../components/community/communityData';
+import {
+  BookmarksView,
+  CommunitySettingsView,
+  ConnectionsView,
+  FollowingView,
+  MyActivityView,
+  MyPostsView,
+} from '../components/community/NetworkViews';
+import { UserProfileModal } from '../components/community/UserProfileModal';
+import { NotificationDropdown } from '../components/community/NotificationDropdown';
+import { AdminDashboardView } from '../components/community/AdminDashboardView';
 
 interface CommunityPageProps {
-  navigate?: (route: string) => void;
-  currentUser?: any;
+  navigate: (route: Route | string) => void;
+  currentUser: any | null;
+  onLogout?: () => Promise<void> | void;
 }
 
-export const CommunityPage: React.FC<CommunityPageProps> = ({
-  navigate,
-  currentUser,
-}) => {
-  // State: Posts & Moderation
-  const [posts, setPosts] = useState<CommunityPost[]>([]);
-  const [pendingPosts, setPendingPosts] = useState<CommunityPost[]>([]);
-  const [reportedPosts, setReportedPosts] = useState<CommunityPost[]>([]);
-  const [notifications, setNotifications] = useState<CommunityNotification[]>([]);
-  const [connections, setConnections] = useState<CommunityConnection[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+const PAGE_SIZE = 8;
 
-  // Navigation, Filter & Sort
-  const [activeCategory, setActiveCategory] = useState<CommunityCategoryTab>('all');
-  const [sortBy, setSortBy] = useState<CommunitySortOption>('latest');
-  const [viewMode, setViewMode] = useState<CommunityViewMode>('detailed');
+export default function CommunityPage({ navigate, currentUser, onLogout }: CommunityPageProps) {
+  const defaults = useMemo(() => loadSeedDefaults(), []);
+
+  // Navigation & Feed State
+  const [activeSection, setActiveSection] = useState<CommunityNavSection>('feed');
+  const [activeFeedTab, setActiveFeedTab] = useState<CommunityFeedTab>('for-you');
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedTag, setSelectedTag] = useState<string>('');
-  const [searchMode, setSearchMode] = useState<SearchFilterMode>('all');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
-  // Real-time Notification State
-  const [realtimeAlert, setRealtimeAlert] = useState<CommunityNotification | null>(null);
-  const [highlightedPostId, setHighlightedPostId] = useState<string | null>(null);
+  // Core Data Collections (Firestore-backed with resilient live sync)
+  const [posts, setPosts] = useState<CommunityPost[]>(defaults.posts);
+  const [comments, setComments] = useState<CommunityComment[]>(defaults.comments);
+  const [categories, setCategories] = useState<CommunityCategory[]>(defaults.categories);
+  const [members, setMembers] = useState<CommunityAuthor[]>(defaults.members);
+  const [follows, setFollows] = useState<CommunityFollow[]>([]);
+  const [connections, setConnections] = useState<CommunityConnectionRecord[]>([]);
+  const [conversations, setConversations] = useState<CommunityConversation[]>([]);
+  const [messages, setMessages] = useState<CommunityMessage[]>([]);
+  const [bookmarkDocs, setBookmarkDocs] = useState<Array<{ id: string; userId: string; postId: string; createdAt: string }>>([]);
+  const [ratings, setRatings] = useState<OpportunityRating[]>(defaults.ratings);
+  const [notifications, setNotifications] = useState<CommunityNotification[]>([]);
+  const [reports, setReports] = useState<CommunityReport[]>([]);
+  const [appeals, setAppeals] = useState<CommunityAppeal[]>([]);
+  const [auditLogs, setAuditLogs] = useState<ModerationAuditLog[]>([]);
+  const [promoPackages, setPromoPackages] = useState<PromotionPackage[]>(defaults.packages);
+  const [promotions, setPromotions] = useState<EventPromotionCampaign[]>([]);
+  const [analyticsEvents, setAnalyticsEvents] = useState<CommunityAnalyticsEvent[]>([]);
 
-  // Toast & Back to top
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [showScrollTop, setShowScrollTop] = useState(false);
+  // Source Modules (Real Fog Jobs & Events — Referenced, Never Duplicated)
+  const [liveJobs, setLiveJobs] = useState<JobItem[]>([]);
+  const [liveEvents, setLiveEvents] = useState<EventItem[]>([]);
 
-  // Modals state
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
-  const [inspectingAuthor, setInspectingAuthor] = useState<CommunityAuthor | null>(null);
-  const [reportingPostId, setReportingPostId] = useState<string | null>(null);
-  const [reportingCommentId, setReportingCommentId] = useState<{ postId: string; commentId: string } | null>(null);
-  const [inspectingOpportunityPost, setInspectingOpportunityPost] = useState<CommunityPost | null>(null);
-  const [inspectingEventPost, setInspectingEventPost] = useState<CommunityPost | null>(null);
+  const [feedSortBy, setFeedSortBy] = useState<CommunitySortBy>('relevant');
+  const [feedTypeFilter, setFeedTypeFilter] = useState<'all' | CommunityPostType>('all');
+  const [isFeedHydrating, setIsFeedHydrating] = useState<boolean>(false);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [isPreviewMode, setIsPreviewMode] = useState<boolean>(true);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [myPostsInitialTab, setMyPostsInitialTab] = useState<'all' | 'approved' | 'pending' | 'rejected' | 'draft'>('all');
 
-  // Initialize data from LocalStorage with skeleton state
+  // Account Role Switcher (Member <-> Admin for testing & real moderation governance)
+  const [realIsAdmin, setRealIsAdmin] = useState<boolean>(() => isCommunityAdmin(currentUser));
+  const [accountRoleOverride, setAccountRoleOverride] = useState<'member' | 'admin'>(() => {
+    try {
+      const saved = localStorage.getItem('fogsly_comm_role_mode');
+      if (saved === 'admin' || saved === 'member') return saved;
+    } catch {
+      // ignore
+    }
+    return isCommunityAdmin(currentUser) ? 'admin' : 'member';
+  });
+  const isAdmin = accountRoleOverride === 'admin';
+
+  // Paid Blue Tick / Verified Membership state
+  const [verifiedMembership, setVerifiedMembership] = useState<VerifiedMembershipState>(() => {
+    try {
+      const raw = localStorage.getItem('fogsly_comm_verified_plan');
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // ignore
+    }
+    return { active: false, planId: null, status: 'none' };
+  });
+
+  // Active Selections & Dedicated Composer State
+  const [composerReturnSection, setComposerReturnSection] = useState<CommunityNavSection>('feed');
+  const [editingPost, setEditingPost] = useState<CommunityPost | null>(null);
+  const [composerInitialType, setComposerInitialType] = useState<CommunityPostType>('discussion');
+  const [composerAutoPhoto, setComposerAutoPhoto] = useState(false);
+  const [composerInitialPicker, setComposerInitialPicker] = useState<'none' | 'fog-jobs' | 'events'>('none');
+  const [composerInitialAttachments, setComposerInitialAttachments] = useState<
+    CommunityOpportunityAttachment[] | undefined
+  >(undefined);
+  const [composerInitialTitle, setComposerInitialTitle] = useState<string | undefined>(undefined);
+  const [sharePost, setSharePost] = useState<CommunityPost | null>(null);
+  const [reportTarget, setReportTarget] = useState<{
+    targetType: 'post' | 'comment' | 'user' | 'rating' | 'message';
+    targetId: string;
+    targetPreview: string;
+    targetOwnerId?: string;
+  } | null>(null);
+  const [profileModalMember, setProfileModalMember] = useState<CommunityAuthor | null>(null);
+  const [ratingOpportunity, setRatingOpportunity] = useState<ResolvedOpportunityPreview | null>(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [focusedPostId, setFocusedPostId] = useState<string | null>(null);
+  const [signInModalOpen, setSignInModalOpen] = useState(false);
+  const [signInIdentifier, setSignInIdentifier] = useState('');
+  const [signInPassword, setSignInPassword] = useState('123456');
+
+  const notifRef = useRef<HTMLDivElement>(null);
+  const headerSearchRef = useRef<HTMLDivElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+
+  // Active User Profile (Separates Member preview 'preview-you' and Admin 'admin-fogsly' so moderation flow works seamlessly)
+  const currentUserId: string | undefined =
+    isAdmin && (isPreviewMode || !currentUser?.uid)
+      ? 'admin-fogsly'
+      : currentUser?.uid || (isPreviewMode ? 'preview-you' : undefined);
+  const canPersistCloud = !isPreviewMode && Boolean(currentUser?.uid);
+  const [userSettings, setUserSettings] = useState<CommunityUserSettings>(() => ({
+    userId: currentUser?.uid || 'preview-you',
+    username: (currentUser?.displayName || currentUser?.email?.split('@')[0] || 'you')
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, ''),
+    displayName: currentUser?.displayName || currentUser?.name || 'You',
+    headline: currentUser?.role === 'admin' ? 'FOGSLY Community Admin' : 'Community member',
+    bio: '',
+    avatar:
+      currentUser?.photoURL ||
+      `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(
+        currentUser?.displayName || 'Y'
+      )}&backgroundColor=081440&textColor=ffffff`,
+    skills: [],
+    interests: ['AI', 'Career', 'Startups'],
+    connectionPrivacy: 'everyone',
+    blockedUserIds: [],
+    moderationStatus: 'active',
+    updatedAt: new Date().toISOString(),
+  }));
+
+  // Verify admin role against Firestore / user claims whenever currentUser changes
   useEffect(() => {
-    setIsLoading(true);
-    setPosts(getStoredPosts());
-    setPendingPosts(getStoredPendingPosts());
-    setNotifications(getStoredNotifications());
-    setConnections(getStoredConnections());
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 400);
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Track scroll position for Back to Top
-  useEffect(() => {
-    const handleScroll = () => {
-      const scrollY = window.scrollY || document.documentElement.scrollTop;
-      setShowScrollTop(scrollY > 320);
+    let mounted = true;
+    const isReal = isCommunityAdmin(currentUser);
+    setRealIsAdmin(isReal);
+    if (isReal) {
+      setAccountRoleOverride((prev) => {
+        try {
+          const saved = localStorage.getItem('fogsly_comm_role_mode');
+          if (saved === 'member' || saved === 'admin') return saved;
+        } catch {
+          // ignore
+        }
+        return 'admin';
+      });
+    }
+    if (currentUser) {
+      void verifyAdminInFirestore(currentUser).then((verified) => {
+        if (mounted) setRealIsAdmin(verified);
+      });
+    }
+    return () => {
+      mounted = false;
     };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+  }, [currentUser]);
+
+  // Sync user settings & register central user in members directory
+  useEffect(() => {
+    if (!currentUser?.uid) return;
+    const cacheKey = `fogsly_comm_profile_${currentUser.uid}`;
+    let hydrated: CommunityUserSettings | null = null;
+    try {
+      const saved = localStorage.getItem(cacheKey);
+      if (saved) hydrated = JSON.parse(saved);
+    } catch {
+      hydrated = null;
+    }
+
+    const baseName = currentUser.displayName || currentUser.name || currentUser.email?.split('@')[0] || 'FOGSLY Member';
+    const baseUsername = baseName.toLowerCase().replace(/[^a-z0-9_]/g, '') || `user_${currentUser.uid.slice(0, 6)}`;
+    const merged: CommunityUserSettings = hydrated || {
+      userId: currentUser.uid,
+      username: baseUsername,
+      displayName: baseName,
+      headline: isCommunityAdmin(currentUser) ? 'FOGSLY Community Admin' : 'FOGSLY Community Member',
+      bio: '',
+      avatar:
+        currentUser.photoURL ||
+        `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(baseName)}&backgroundColor=081440&textColor=ffffff`,
+      skills: [],
+      interests: ['AI', 'Career', 'Programming'],
+      connectionPrivacy: 'everyone',
+      blockedUserIds: [],
+      moderationStatus: 'active',
+      updatedAt: new Date().toISOString(),
+    };
+    setUserSettings(merged);
+
+    // Ensure current user exists in members directory (reusing central uid)
+    setMembers((prev) => {
+      const idx = prev.findIndex((m) => m.id === currentUser.uid);
+      const authorObj: CommunityAuthor = {
+        id: currentUser.uid,
+        username: merged.username,
+        name: merged.displayName,
+        headline: merged.headline,
+        role: isCommunityAdmin(currentUser) ? 'admin' : 'user',
+        avatar: merged.avatar,
+        bio: merged.bio,
+        skills: merged.skills,
+        interests: merged.interests,
+        connectionPrivacy: merged.connectionPrivacy,
+        moderationStatus: merged.moderationStatus,
+        isCurrentUser: true,
+      };
+      if (idx === -1) return [authorObj, ...prev];
+      const next = [...prev];
+      next[idx] = { ...next[idx], ...authorObj };
+      return next;
+    });
+
+    // Record real daily active session event
+    void recordAnalyticsEvent({ eventType: 'user_active', userId: currentUser.uid }).then((evt) => {
+      setAnalyticsEvents((prev) => [evt, ...prev].slice(0, 500));
+    });
+  }, [currentUser]);
+
+  // Subscribe to Firestore collections (only overwrite local state when Live Cloud mode is active)
+  useEffect(() => {
+    void fetchLiveFogJobs().then(setLiveJobs);
+    void fetchLiveFogEvents().then(setLiveEvents);
+
+    if (isPreviewMode) {
+      setIsFeedHydrating(false);
+      const memberSeedId = currentUser?.uid || 'preview-you';
+      const ecoFlagKey = `fogsly_comm_v8_eco_${memberSeedId}`;
+
+      let nextPosts = loadCachedCollection('posts', defaults.posts);
+      let nextComments = loadCachedCollection('comments', defaults.comments);
+      const nextCategories = loadCachedCollection('categories', defaults.categories);
+      const cachedMembers = loadCachedCollection('members', defaults.members);
+      const mergedMembers = [...defaults.members];
+      cachedMembers.forEach((m) => {
+        if (!mergedMembers.some((x) => x.id === m.id)) mergedMembers.unshift(m);
+      });
+      const nextRatings = loadCachedCollection('ratings', defaults.ratings);
+      const nextPromoPackages = loadCachedCollection('promo_packages', defaults.packages);
+      let nextNotifications = loadCachedCollection<CommunityNotification[]>('notifications', []);
+      const nextAuditLogs = loadCachedCollection<ModerationAuditLog[]>('audit_logs', []);
+      let nextFollows = loadCachedCollection<CommunityFollow[]>('follows', []);
+      let nextConnections = loadCachedCollection<CommunityConnectionRecord[]>('connections', []);
+      let nextConversations = loadCachedCollection<CommunityConversation[]>('conversations', []);
+      let nextMessages = loadCachedCollection<CommunityMessage[]>('messages', []);
+      let nextBookmarks = loadCachedCollection<Array<{ id: string; userId: string; postId: string; createdAt: string }>>('bookmarks', []);
+      const nextReports = loadCachedCollection<CommunityReport[]>('reports', []);
+      const nextAppeals = loadCachedCollection<CommunityAppeal[]>('appeals', []);
+      const nextPromotions = loadCachedCollection<EventPromotionCampaign[]>('promotions', []);
+
+      let alreadySeededForMember = false;
+      try {
+        alreadySeededForMember = localStorage.getItem(ecoFlagKey) === '1';
+      } catch {
+        alreadySeededForMember = false;
+      }
+
+      if (!alreadySeededForMember) {
+        const displayName =
+          currentUser?.displayName || currentUser?.name || currentUser?.email?.split('@')[0] || 'You';
+        const username =
+          displayName.toLowerCase().replace(/[^a-z0-9_]/g, '') || 'you';
+        const memberAuthor: CommunityAuthor = {
+          id: memberSeedId,
+          username,
+          name: currentUser?.uid ? displayName : 'You',
+          headline: 'Community member',
+          role: 'user',
+          avatar:
+            currentUser?.photoURL ||
+            `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(displayName)}&backgroundColor=081440&textColor=ffffff`,
+          verified: false,
+          moderationStatus: 'active',
+          connectionPrivacy: 'everyone',
+          isCurrentUser: true,
+        };
+
+        const eco = buildMemberSeedEcosystem(memberSeedId, memberAuthor);
+        const mergeUniqueById = <T extends { id: string }>(incoming: T[], existing: T[]) => {
+          const seen = new Set(existing.map((i) => i.id));
+          return [...incoming.filter((i) => !seen.has(i.id)), ...existing];
+        };
+
+        nextPosts = mergeUniqueById(eco.ownPosts, nextPosts);
+        nextComments = mergeUniqueById(eco.ownComments, nextComments);
+        nextFollows = mergeUniqueById(eco.follows, nextFollows);
+        nextConnections = mergeUniqueById(eco.connections, nextConnections);
+        nextConversations = mergeUniqueById(eco.conversations, nextConversations);
+        nextMessages = mergeUniqueById(eco.messages, nextMessages);
+        nextBookmarks = mergeUniqueById(eco.bookmarks, nextBookmarks);
+        nextNotifications = mergeUniqueById(eco.notifications, nextNotifications);
+
+        cacheCollectionLocally('posts', nextPosts);
+        cacheCollectionLocally('comments', nextComments);
+        cacheCollectionLocally('follows', nextFollows);
+        cacheCollectionLocally('connections', nextConnections);
+        cacheCollectionLocally('conversations', nextConversations);
+        cacheCollectionLocally('messages', nextMessages);
+        cacheCollectionLocally('bookmarks', nextBookmarks);
+        cacheCollectionLocally('notifications', nextNotifications);
+        try {
+          localStorage.setItem(ecoFlagKey, '1');
+        } catch {
+          // ignore
+        }
+      }
+
+      setPosts(nextPosts);
+      setComments(nextComments);
+      setCategories(nextCategories);
+      setMembers((prev) => {
+        const combined = [...mergedMembers];
+        prev.forEach((m) => {
+          if (!combined.some((x) => x.id === m.id)) combined.unshift(m);
+        });
+        return combined;
+      });
+      setRatings(nextRatings);
+      setPromoPackages(nextPromoPackages);
+      setNotifications(nextNotifications);
+      setAuditLogs(nextAuditLogs);
+      setFollows(nextFollows);
+      setConnections(nextConnections);
+      setConversations(nextConversations);
+      setMessages(nextMessages);
+      setBookmarkDocs(nextBookmarks);
+      setReports(nextReports);
+      setAppeals(nextAppeals);
+      setPromotions(nextPromotions);
+      return;
+    }
+
+    setIsFeedHydrating(true);
+    const hydrateTimer = setTimeout(() => setIsFeedHydrating(false), 750);
+
+    const unsubs = [
+      subscribeCollection<CommunityPost>(
+        COLLECTIONS.POSTS,
+        'posts',
+        defaults.posts,
+        (rows) => {
+          setPosts(rows);
+          setIsFeedHydrating(false);
+        },
+        true
+      ),
+      subscribeCollection<CommunityComment>(COLLECTIONS.COMMENTS, 'comments', defaults.comments, setComments, true),
+      subscribeCollection<CommunityCategory>(COLLECTIONS.CATEGORIES, 'categories', defaults.categories, setCategories, true),
+      subscribeCollection<CommunityFollow>(COLLECTIONS.FOLLOWS, 'follows', [], setFollows, false),
+      subscribeCollection<CommunityConnectionRecord>(COLLECTIONS.CONNECTIONS, 'connections', [], setConnections, false),
+      subscribeCollection<CommunityConversation>(COLLECTIONS.CONVERSATIONS, 'conversations', [], setConversations, false),
+      subscribeCollection<CommunityMessage>(COLLECTIONS.MESSAGES, 'messages', [], setMessages, false),
+      subscribeCollection<{ id: string; userId: string; postId: string; createdAt: string }>(
+        COLLECTIONS.BOOKMARKS,
+        'bookmarks',
+        [],
+        setBookmarkDocs,
+        false
+      ),
+      subscribeCollection<OpportunityRating>(COLLECTIONS.RATINGS, 'ratings', defaults.ratings, setRatings, true),
+      subscribeCollection<CommunityNotification>(COLLECTIONS.NOTIFICATIONS, 'notifications', [], setNotifications, false),
+      subscribeCollection<CommunityReport>(COLLECTIONS.REPORTS, 'reports', [], setReports, false),
+      subscribeCollection<CommunityAppeal>(COLLECTIONS.APPEALS, 'appeals', [], setAppeals, false),
+      subscribeCollection<ModerationAuditLog>(COLLECTIONS.MODERATION_LOGS, 'audit_logs', [], setAuditLogs, false),
+      subscribeCollection<PromotionPackage>(COLLECTIONS.PROMO_PACKAGES, 'promo_packages', defaults.packages, setPromoPackages, true),
+      subscribeCollection<EventPromotionCampaign>(COLLECTIONS.PROMOTIONS, 'promotions', [], setPromotions, false),
+      subscribeCollection<CommunityAnalyticsEvent>(COLLECTIONS.ANALYTICS, 'analytics', [], setAnalyticsEvents, false),
+    ];
+
+    return () => {
+      clearTimeout(hydrateTimer);
+      unsubs.forEach((u) => u());
+    };
+  }, [defaults, isPreviewMode, currentUser]);
+
+  // Handle deep links from Fog Jobs / FOGSLY Events (e.g. #community?attachJob=... or #community?attachEvent=...)
+  useEffect(() => {
+    const syncFromHash = () => {
+      const rawHash = window.location.hash || '';
+      const queryPart = rawHash.includes('?') ? rawHash.split('?')[1] : '';
+      if (!queryPart) return;
+      const params = new URLSearchParams(queryPart);
+      const attachJobId = params.get('attachJob');
+      const attachEventId = params.get('attachEvent');
+      const postId = params.get('post');
+
+      if (postId) {
+        setFocusedPostId(postId);
+        setActiveSection('feed');
+        return;
+      }
+
+      if (attachJobId && liveJobs.length > 0) {
+        const job = liveJobs.find((j) => j.id === attachJobId);
+        if (job) {
+          setEditingPost(null);
+          setComposerReturnSection('feed');
+          setComposerInitialType('discussion');
+          setComposerInitialTitle(`Thoughts on ${job.title} at ${job.companyName}?`);
+          setComposerInitialAttachments([
+            {
+              id: `att-${job.id}`,
+              sourceModule: 'fog-jobs',
+              sourceEntityId: job.id,
+              entitySubtype: job.jobType === 'Internship' ? 'internship' : 'job',
+              attachedAt: new Date().toISOString(),
+            },
+          ]);
+          setActiveSection('create-post');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          window.location.hash = 'community';
+        }
+      } else if (attachEventId && liveEvents.length > 0) {
+        const ev = liveEvents.find((e) => e.id === attachEventId);
+        if (ev) {
+          setEditingPost(null);
+          setComposerReturnSection('feed');
+          setComposerInitialType('discussion');
+          setComposerInitialTitle(`Who is attending ${ev.title}?`);
+          setComposerInitialAttachments([
+            {
+              id: `att-${ev.id}`,
+              sourceModule: 'events',
+              sourceEntityId: ev.id,
+              entitySubtype: 'event',
+              attachedAt: new Date().toISOString(),
+            },
+          ]);
+          setActiveSection('create-post');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          window.location.hash = 'community';
+        }
+      }
+    };
+
+    syncFromHash();
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
+  }, [liveJobs, liveEvents]);
+
+  // Close dropdowns on outside click
+  useEffect(() => {
+    const onOutside = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+      if (headerSearchRef.current && !headerSearchRef.current.contains(e.target as Node)) {
+        setSearchFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
   }, []);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
+  // Require Auth helper
+  const requireAuth = useCallback(
+    (actionLabel: string): boolean => {
+      if (!currentUserId) {
+        toast.error(`Please sign in to ${actionLabel}.`);
+        setSignInModalOpen(true);
+        return false;
+      }
+      if (userSettings.moderationStatus === 'suspended') {
+        toast.error('Your Community account is currently suspended.');
+        return false;
+      }
+      return true;
+    },
+    [currentUserId, userSettings.moderationStatus]
+  );
+
+  // Derived Sets & Maps
+  const blockedUserIds = useMemo(() => new Set(userSettings.blockedUserIds || []), [userSettings.blockedUserIds]);
+
+  const followingIds = useMemo(
+    () => new Set(follows.filter((f) => f.followerId === currentUserId).map((f) => f.followingId)),
+    [follows, currentUserId]
+  );
+
+  const acceptedConnectionIds = useMemo(() => {
+    const set = new Set<string>();
+    if (!currentUserId) return set;
+    connections.forEach((c) => {
+      if (c.status === 'accepted') {
+        if (c.senderId === currentUserId) set.add(c.receiverId);
+        if (c.receiverId === currentUserId) set.add(c.senderId);
+      }
+    });
+    return set;
+  }, [connections, currentUserId]);
+
+  const acceptedConnectionMembers = useMemo(
+    () => members.filter((m) => acceptedConnectionIds.has(m.id) && !blockedUserIds.has(m.id)),
+    [members, acceptedConnectionIds, blockedUserIds]
+  );
+
+  const connectionStatusMap = useMemo(() => {
+    const map = new Map<string, 'accepted' | 'pending_out' | 'pending_in'>();
+    if (!currentUserId) return map;
+    connections.forEach((c) => {
+      if (c.status === 'accepted') {
+        const other = c.senderId === currentUserId ? c.receiverId : c.receiverId === currentUserId ? c.senderId : null;
+        if (other) map.set(other, 'accepted');
+      } else if (c.status === 'pending') {
+        if (c.senderId === currentUserId) map.set(c.receiverId, 'pending_out');
+        if (c.receiverId === currentUserId) map.set(c.senderId, 'pending_in');
+      }
+    });
+    return map;
+  }, [connections, currentUserId]);
+
+  const myBookmarkedPostIds = useMemo(
+    () => new Set(bookmarkDocs.filter((b) => b.userId === currentUserId).map((b) => b.postId)),
+    [bookmarkDocs, currentUserId]
+  );
+
+  const myNotifications = useMemo(
+    () => notifications.filter((n) => n.recipientId === currentUserId),
+    [notifications, currentUserId]
+  );
+
+  const unreadNotifCount = useMemo(() => myNotifications.filter((n) => !n.read).length, [myNotifications]);
+
+  const unreadMessagesCount = useMemo(() => {
+    if (!currentUserId) return 0;
+    return conversations.reduce((sum, c) => sum + (c.unreadByUserId?.[currentUserId] || 0), 0);
+  }, [conversations, currentUserId]);
+
+  const activePromotions = useMemo(() => {
+    const now = Date.now();
+    return promotions.filter(
+      (p) =>
+        p.status === 'active' &&
+        p.paymentStatus === 'verified' &&
+        (!p.expiresAt || new Date(p.expiresAt).getTime() > now)
+    );
+  }, [promotions]);
+
+  const topPeoplePreview = useMemo(
+    () => computeTopPeopleLeaderboard(ratings, members, 'all', 'all'),
+    [ratings, members]
+  );
+
+  // Enrich categories with live post counts
+  const categoriesWithCounts = useMemo(() => {
+    const countMap = new Map<string, number>();
+    posts
+      .filter((p) => p.status === 'approved')
+      .forEach((p) => {
+        countMap.set(p.category, (countMap.get(p.category) || 0) + 1);
+      });
+    return categories.map((c) => ({ ...c, postsCount: countMap.get(c.name) || 0 }));
+  }, [categories, posts]);
+
+  // Helper: Emit in-app notification without duplicating identical recent notifications
+  const pushNotification = useCallback(
+    (payload: Omit<CommunityNotification, 'id' | 'read' | 'createdAt'>) => {
+      if (!payload.recipientId || payload.recipientId === payload.actorId) return;
+      const notif: CommunityNotification = {
+        ...payload,
+        id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        read: false,
+        createdAt: new Date().toISOString(),
+      };
+      setNotifications((prev) => {
+        const next = [notif, ...prev].slice(0, 200);
+        cacheCollectionLocally('notifications', next);
+        return next;
+      });
+      if (canPersistCloud) {
+        void saveCommunityDocument(COLLECTIONS.NOTIFICATIONS, notif);
+      }
+    },
+    [canPersistCloud]
+  );
+
+  const appendAuditLog = useCallback(
+    (entry: Omit<ModerationAuditLog, 'id' | 'moderatorId' | 'moderatorName' | 'timestamp'>) => {
+      const log: ModerationAuditLog = {
+        ...entry,
+        id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        moderatorId: currentUserId || 'admin',
+        moderatorName: userSettings.displayName,
+        timestamp: new Date().toISOString(),
+      };
+      setAuditLogs((prev) => {
+        const next = [log, ...prev];
+        cacheCollectionLocally('audit_logs', next);
+        return next;
+      });
+      if (canPersistCloud) {
+        void saveCommunityDocument(COLLECTIONS.MODERATION_LOGS, log);
+      }
+    },
+    [currentUserId, userSettings.displayName, canPersistCloud]
+  );
+
+  const trackEvent = useCallback(
+    (event: Omit<CommunityAnalyticsEvent, 'id' | 'timestamp'>) => {
+      if (!canPersistCloud) return;
+      void recordAnalyticsEvent(event).then((full) => {
+        setAnalyticsEvents((prev) => {
+          const next = [full, ...prev].slice(0, 500);
+          cacheCollectionLocally('analytics', next);
+          return next;
+        });
+      });
+    },
+    [canPersistCloud]
+  );
+
+  // ============================================================================
+  // FEED COMPUTATION (FOR YOU, TRENDING, LATEST + CATEGORY & SEARCH FILTERS)
+  // ============================================================================
+
+  const interactedCategories = useMemo(() => {
+    const set = new Set<string>();
+    if (!currentUserId) return set;
+    posts.forEach((p) => {
+      if (p.userReactions?.[currentUserId] || myBookmarkedPostIds.has(p.id)) {
+        set.add(p.category.toLowerCase());
+      }
+    });
+    return set;
+  }, [posts, currentUserId, myBookmarkedPostIds]);
+
+  // Debounced search analytics event
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (trimmed.length < 3 || !canPersistCloud || !currentUserId) return;
+    const t = setTimeout(() => {
+      trackEvent({
+        eventType: 'search_performed',
+        userId: currentUserId,
+        targetId: trimmed.toLowerCase().slice(0, 80),
+      });
+    }, 900);
+    return () => clearTimeout(t);
+  }, [searchQuery, canPersistCloud, currentUserId, trackEvent]);
+
+  const opportunityTitleLookup = useMemo(() => {
+    const jobMap = new Map<string, string>();
+    liveJobs.forEach((j) => jobMap.set(j.id, `${j.title} ${j.companyName}`.toLowerCase()));
+    const eventMap = new Map<string, string>();
+    liveEvents.forEach((e) => eventMap.set(e.id, `${e.title} ${e.organizerName || e.host || ''}`.toLowerCase()));
+    return { jobMap, eventMap };
+  }, [liveJobs, liveEvents]);
+
+  const postMatchesQuery = useCallback(
+    (p: CommunityPost, q: string) => {
+      if (
+        p.title.toLowerCase().includes(q) ||
+        p.content.toLowerCase().includes(q) ||
+        p.author.name.toLowerCase().includes(q) ||
+        p.author.username.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        p.keywords.some((k) => k.toLowerCase().includes(q)) ||
+        p.tags.some((t) => t.toLowerCase().includes(q)) ||
+        (p.poll?.options.some((o) => o.text.toLowerCase().includes(q)) ?? false)
+      ) {
+        return true;
+      }
+      return (p.attachments || []).some((att) => {
+        const text =
+          att.sourceModule === 'fog-jobs'
+            ? opportunityTitleLookup.jobMap.get(att.sourceEntityId)
+            : opportunityTitleLookup.eventMap.get(att.sourceEntityId);
+        return Boolean(text && text.includes(q));
+      });
+    },
+    [opportunityTitleLookup]
+  );
+
+  const feedPosts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const visibleApproved = posts.filter((p) => {
+      if (p.status !== 'approved') return false;
+      if (blockedUserIds.has(p.authorId)) return false;
+      if (selectedCategory !== 'All' && p.category !== selectedCategory) return false;
+      if (feedTypeFilter !== 'all' && p.type !== feedTypeFilter) return false;
+      if (activeFeedTab === 'following') {
+        if (!followingIds.has(p.authorId) && !acceptedConnectionIds.has(p.authorId) && p.authorId !== currentUserId) {
+          return false;
+        }
+      } else if (activeFeedTab === 'discussions') {
+        if (p.type !== 'discussion' && p.type !== 'question' && p.type !== 'knowledge_sharing' && p.type !== 'poll') {
+          return false;
+        }
+      } else if (activeFeedTab === 'opportunities') {
+        if (!p.attachments || p.attachments.length === 0) {
+          return false;
+        }
+      }
+      if (q && !postMatchesQuery(p, q)) {
+        return false;
+      }
+      return true;
+    });
+
+    if (feedSortBy === 'recent' || activeFeedTab === 'latest') {
+      return rankLatestPosts(visibleApproved);
+    }
+    if (feedSortBy === 'top' || activeFeedTab === 'trending') {
+      return rankTrendingPosts(visibleApproved);
+    }
+    return rankForYouPosts(visibleApproved, {
+      currentUserId,
+      followingIds,
+      connectionIds: acceptedConnectionIds,
+      interests: userSettings.interests,
+      interactedCategories,
+    });
+  }, [
+    posts,
+    blockedUserIds,
+    selectedCategory,
+    feedTypeFilter,
+    searchQuery,
+    activeFeedTab,
+    feedSortBy,
+    currentUserId,
+    followingIds,
+    acceptedConnectionIds,
+    userSettings.interests,
+    interactedCategories,
+    postMatchesQuery,
+  ]);
+
+  const headerSearchAutocomplete = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return null;
+    const matchedPosts = posts
+      .filter((p) => p.status === 'approved' && postMatchesQuery(p, q))
+      .slice(0, 3);
+    const matchedJobs = liveJobs
+      .filter(
+        (j) =>
+          j.title.toLowerCase().includes(q) ||
+          j.companyName.toLowerCase().includes(q) ||
+          j.category.toLowerCase().includes(q) ||
+          j.location.toLowerCase().includes(q) ||
+          j.tags.some((t) => t.toLowerCase().includes(q))
+      )
+      .slice(0, 3);
+    const matchedEvents = liveEvents
+      .filter(
+        (ev) =>
+          ev.status !== 'past' &&
+          (ev.title.toLowerCase().includes(q) ||
+            ev.category.toLowerCase().includes(q) ||
+            (ev.organizerName || '').toLowerCase().includes(q) ||
+            (ev.city || ev.location || '').toLowerCase().includes(q) ||
+            ev.tags.some((t) => t.toLowerCase().includes(q)))
+      )
+      .slice(0, 3);
+    const matchedMembers = members
+      .filter(
+        (m) =>
+          m.name.toLowerCase().includes(q) ||
+          m.username.toLowerCase().includes(q) ||
+          m.headline.toLowerCase().includes(q)
+      )
+      .slice(0, 3);
+    const matchedCategories = categoriesWithCounts
+      .filter((c) => c.status === 'active' && c.name.toLowerCase().includes(q))
+      .slice(0, 3);
+    return { matchedPosts, matchedJobs, matchedEvents, matchedMembers, matchedCategories };
+  }, [searchQuery, posts, liveJobs, liveEvents, members, categoriesWithCounts, postMatchesQuery]);
+
+  const approvedPostsCount = useMemo(
+    () => posts.filter((p) => p.status === 'approved').length,
+    [posts]
+  );
+  const activeTopicsCount = useMemo(
+    () => categoriesWithCounts.filter((c) => c.status === 'active').length,
+    [categoriesWithCounts]
+  );
+
+  const myPosts = useMemo(
+    () =>
+      posts
+        .filter((p) => p.authorId === currentUserId)
+        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
+    [posts, currentUserId]
+  );
+
+  const bookmarkedPosts = useMemo(
+    () => posts.filter((p) => p.status === 'approved' && myBookmarkedPostIds.has(p.id)),
+    [posts, myBookmarkedPostIds]
+  );
+
+  // ============================================================================
+  // ACTION HANDLERS (REAL STATE + FIRESTORE PERSISTENCE)
+  // ============================================================================
+
+  const isLocalPreviewIdentity = isPreviewMode || !currentUser?.uid;
+  const currentAuthorObj: CommunityAuthor = useMemo(() => {
+    if (isLocalPreviewIdentity && isAdmin) {
+      return {
+        id: currentUserId || 'admin-fogsly',
+        username: 'fogsly_admin',
+        name: 'FOGSLY Admin',
+        headline: 'Community Moderator',
+        role: 'admin',
+        avatar: 'https://api.dicebear.com/9.x/initials/svg?seed=FA&backgroundColor=081440&textColor=ffffff',
+        verified: true,
+        bio: 'Official FOGSLY moderation & governance team.',
+        skills: ['Moderation', 'Community Safety'],
+        interests: ['AI', 'Career', 'Startups'],
+        connectionPrivacy: 'everyone',
+        moderationStatus: 'active',
+        isCurrentUser: true,
+      };
+    }
+    return {
+      id: currentUserId || 'guest',
+      username: isLocalPreviewIdentity ? 'you' : userSettings.username,
+      name: isLocalPreviewIdentity ? 'You' : userSettings.displayName,
+      headline: isLocalPreviewIdentity ? 'Community member' : userSettings.headline,
+      role: isAdmin ? 'admin' : 'user',
+      avatar: isLocalPreviewIdentity
+        ? 'https://api.dicebear.com/9.x/initials/svg?seed=Y&backgroundColor=081440&textColor=ffffff'
+        : userSettings.avatar,
+      verified: verifiedMembership.active || isAdmin,
+      bio: userSettings.bio,
+      skills: userSettings.skills,
+      interests: userSettings.interests,
+      connectionPrivacy: userSettings.connectionPrivacy,
+      moderationStatus: userSettings.moderationStatus,
+      isCurrentUser: true,
+    };
+  }, [currentUserId, isLocalPreviewIdentity, userSettings, isAdmin, verifiedMembership.active]);
+
+  const handleCreateOrEditPost = async (payload: {
+    id?: string;
+    type: CommunityPostType;
+    title: string;
+    content: string;
+    category: string;
+    keywords: string[];
+    tags: string[];
+    mentions: CommunityMention[];
+    media: CommunityMediaItem[];
+    attachments: CommunityOpportunityAttachment[];
+    poll?: CommunityPoll;
+    asDraft: boolean;
+    isOfficialAnnouncement?: boolean;
+  }) => {
+    if (!requireAuth('publish posts')) return;
+    if (userSettings.moderationStatus === 'restricted') {
+      toast.error('Posting is temporarily restricted on your account.');
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const existing = payload.id ? posts.find((p) => p.id === payload.id) : null;
+
+    // Rule: All user-created posts (and material edits to approved posts) enter Pending Review.
+    // Only staff Official Announcements publish immediately.
+    const nextStatus = payload.asDraft
+      ? 'draft'
+      : payload.isOfficialAnnouncement && isAdmin
+      ? 'approved'
+      : 'pending';
+
+    const resolvedPoll = payload.poll ?? (payload.type === 'poll' ? existing?.poll : undefined);
+
+    const existingWithoutPoll = existing
+      ? (() => {
+          const { poll: _droppedPoll, ...rest } = existing;
+          return rest;
+        })()
+      : null;
+
+    const postObj: CommunityPost = existingWithoutPoll && existing
+      ? {
+          ...existingWithoutPoll,
+          type: payload.type,
+          title: payload.title,
+          content: payload.content,
+          category: payload.category,
+          keywords: payload.keywords,
+          tags: payload.tags,
+          mentions: payload.mentions,
+          media: payload.media,
+          attachments: payload.attachments,
+          ...(resolvedPoll ? { poll: resolvedPoll } : {}),
+          status: nextStatus,
+          isEdited: true,
+          updatedAt: now,
+          rejectionReason: nextStatus === 'pending' ? undefined : existing.rejectionReason,
+          moderatorNote: nextStatus === 'pending' ? undefined : existing.moderatorNote,
+        }
+      : {
+          id: `post-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          authorId: currentUserId!,
+          author: currentAuthorObj,
+          type: payload.type,
+          title: payload.title,
+          content: payload.content,
+          category: payload.category,
+          keywords: payload.keywords,
+          tags: payload.tags,
+          mentions: payload.mentions,
+          media: payload.media,
+          attachments: payload.attachments,
+          ...(resolvedPoll ? { poll: resolvedPoll } : {}),
+          status: nextStatus,
+          isOfficialAnnouncement: Boolean(payload.isOfficialAnnouncement && isAdmin),
+          isPinned: Boolean(payload.isOfficialAnnouncement && isAdmin),
+          createdAt: now,
+          updatedAt: now,
+          publishedAt: nextStatus === 'approved' ? now : undefined,
+          viewsCount: 1,
+          sharesCount: 0,
+          bookmarksCount: 0,
+          commentsCount: 0,
+          reactionCounts: { like: 0, love: 0, celebrate: 0, helpful: 0, interesting: 0 },
+          userReactions: {},
+          reportsCount: 0,
+        };
+
+    setPosts((prev) => {
+      const next = existing ? prev.map((p) => (p.id === postObj.id ? postObj : p)) : [postObj, ...prev];
+      cacheCollectionLocally('posts', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      await saveCommunityDocument(COLLECTIONS.POSTS, postObj);
+    }
+
+    // Notify mentioned users when approved or when created
+    if (nextStatus === 'approved') {
+      payload.mentions.forEach((m) => {
+        pushNotification({
+          recipientId: m.userId,
+          actorId: currentUserId,
+          actorName: currentAuthorObj.name,
+          actorAvatar: currentAuthorObj.avatar,
+          type: 'mention',
+          title: `${currentAuthorObj.name} mentioned you`,
+          message: payload.title || payload.content.slice(0, 90),
+          targetPostId: postObj.id,
+        });
+      });
+    }
+
+    trackEvent({
+      eventType: 'post_created',
+      userId: currentUserId!,
+      targetId: postObj.id,
+      category: postObj.category,
+    });
+
+    if (payload.asDraft) {
+      toast.success('Draft saved privately under My Posts -> Drafts.');
+      setMyPostsInitialTab('draft');
+      setActiveSection('my-posts');
+    } else if (nextStatus === 'approved') {
+      toast.success('Official announcement published live.');
+      setActiveSection('feed');
+    } else {
+      toast.success('Post submitted for moderation review! Switch to Admin Account to review & approve.');
+      setMyPostsInitialTab('pending');
+      setActiveSection('my-posts');
+    }
+    setEditingPost(null);
+    setComposerAutoPhoto(false);
+    setComposerInitialPicker('none');
+    setComposerInitialType('discussion');
+    setComposerInitialAttachments(undefined);
+    setComposerInitialTitle(undefined);
+  };
+
+  const handleDeletePost = (postId: string) => {
+    if (!requireAuth('delete posts')) return;
+    setPosts((prev) => {
+      const next = prev.filter((p) => p.id !== postId);
+      cacheCollectionLocally('posts', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void deleteCommunityDocument(COLLECTIONS.POSTS, postId);
+    }
+    toast.success('Post deleted.');
+  };
+
+  const handleReact = (postId: string, reaction: ReactionType) => {
+    if (!requireAuth('react to posts')) return;
+    const target = posts.find((p) => p.id === postId);
+    if (!target) return;
+
+    const prevReaction = target.userReactions?.[currentUserId!];
+    const nextCounts = { ...target.reactionCounts };
+    const nextUserReactions = { ...(target.userReactions || {}) };
+
+    if (prevReaction === reaction) {
+      // Remove reaction
+      nextCounts[reaction] = Math.max(0, (nextCounts[reaction] || 0) - 1);
+      delete nextUserReactions[currentUserId!];
+    } else {
+      if (prevReaction) {
+        nextCounts[prevReaction] = Math.max(0, (nextCounts[prevReaction] || 0) - 1);
+      }
+      nextCounts[reaction] = (nextCounts[reaction] || 0) + 1;
+      nextUserReactions[currentUserId!] = reaction;
+    }
+
+    const updated: CommunityPost = {
+      ...target,
+      reactionCounts: nextCounts,
+      userReactions: nextUserReactions,
+    };
+
+    setPosts((prev) => {
+      const next = prev.map((p) => (p.id === postId ? updated : p));
+      cacheCollectionLocally('posts', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.POSTS, updated);
+    }
+
+    if (prevReaction !== reaction) {
+      trackEvent({ eventType: 'reaction_added', userId: currentUserId!, targetId: postId, category: target.category });
+      pushNotification({
+        recipientId: target.authorId,
+        actorId: currentUserId,
+        actorName: currentAuthorObj.name,
+        actorAvatar: currentAuthorObj.avatar,
+        type: 'reaction',
+        title: `${currentAuthorObj.name} reacted (${reaction})`,
+        message: target.title || target.content.slice(0, 80),
+        targetPostId: postId,
+      });
+    }
+  };
+
+  const handleVotePoll = (postId: string, optionId: string) => {
+    if (!requireAuth('vote on polls')) return;
+    const post = posts.find((p) => p.id === postId);
+    if (!post?.poll) return;
+    if (post.poll.closesAt && new Date(post.poll.closesAt).getTime() <= Date.now()) {
+      toast.error('This poll has already closed.');
+      return;
+    }
+
+    const uid = currentUserId!;
+    const allowMultiple = Boolean(post.poll.allowMultiple);
+    const nextOptions = post.poll.options.map((opt) => {
+      const voters = Array.isArray(opt.voterIds) ? opt.voterIds : [];
+      const hasVotedThis = voters.includes(uid);
+      if (opt.id === optionId) {
+        if (hasVotedThis) {
+          return {
+            ...opt,
+            voterIds: voters.filter((id) => id !== uid),
+            votesCount: Math.max(0, (opt.votesCount || 0) - 1),
+          };
+        }
+        return {
+          ...opt,
+          voterIds: [...voters, uid],
+          votesCount: (opt.votesCount || 0) + 1,
+        };
+      }
+      if (!allowMultiple && hasVotedThis) {
+        return {
+          ...opt,
+          voterIds: voters.filter((id) => id !== uid),
+          votesCount: Math.max(0, (opt.votesCount || 0) - 1),
+        };
+      }
+      return opt;
+    });
+
+    const totalVotes = nextOptions.reduce((sum, o) => sum + (o.votesCount || 0), 0);
+    const updatedPost: CommunityPost = {
+      ...post,
+      poll: {
+        ...post.poll,
+        options: nextOptions,
+        totalVotes,
+      },
+    };
+
+    setPosts((prev) => {
+      const next = prev.map((p) => (p.id === postId ? updatedPost : p));
+      cacheCollectionLocally('posts', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.POSTS, updatedPost);
+    }
+    trackEvent({
+      eventType: 'poll_voted',
+      userId: uid,
+      targetId: postId,
+      category: post.category,
+    });
+  };
+
+  const handleAcceptAnswer = (postId: string, commentId: string) => {
+    if (!requireAuth('accept answers')) return;
+    const post = posts.find((p) => p.id === postId);
+    if (!post || post.type !== 'question' || post.authorId !== currentUserId) return;
+
+    const isUnselecting = post.acceptedCommentId === commentId;
+    const nextAcceptedId = isUnselecting ? null : commentId;
+    const updatedPost: CommunityPost = {
+      ...post,
+      acceptedCommentId: nextAcceptedId,
+    };
+
+    setPosts((prev) => {
+      const next = prev.map((p) => (p.id === postId ? updatedPost : p));
+      cacheCollectionLocally('posts', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.POSTS, updatedPost);
+    }
+
+    if (!isUnselecting) {
+      const answerCmt = comments.find((c) => c.id === commentId);
+      if (answerCmt && answerCmt.authorId !== currentUserId) {
+        pushNotification({
+          recipientId: answerCmt.authorId,
+          actorId: currentUserId,
+          actorName: currentAuthorObj.name,
+          actorAvatar: currentAuthorObj.avatar,
+          type: 'accepted_answer',
+          title: `${currentAuthorObj.name} marked your answer as Accepted`,
+          message: post.title || post.content.slice(0, 80),
+          targetPostId: postId,
+        });
+      }
+      toast.success('Answer marked as Accepted.');
+    } else {
+      toast.success('Accepted answer cleared.');
+    }
+  };
+
+  const handleAddComment = (
+    postId: string,
+    content: string,
+    parentCommentId: string | null,
+    mentions: CommunityMention[]
+  ) => {
+    if (!requireAuth('comment')) return;
+    const post = posts.find((p) => p.id === postId);
+    if (!post) return;
+
+    const newComment: CommunityComment = {
+      id: `cmt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      postId,
+      parentCommentId,
+      authorId: currentUserId!,
+      author: currentAuthorObj,
+      content,
+      mentions,
+      createdAt: new Date().toISOString(),
+      likesCount: 0,
+      likedByUserIds: [],
+    };
+
+    setComments((prev) => {
+      const next = [...prev, newComment];
+      cacheCollectionLocally('comments', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.COMMENTS, newComment);
+    }
+
+    const updatedPost: CommunityPost = { ...post, commentsCount: post.commentsCount + 1 };
+    setPosts((prev) => {
+      const next = prev.map((p) => (p.id === postId ? updatedPost : p));
+      cacheCollectionLocally('posts', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.POSTS, updatedPost);
+    }
+
+    trackEvent({ eventType: 'comment_added', userId: currentUserId!, targetId: postId, category: post.category });
+
+    if (parentCommentId) {
+      const parentCmt = comments.find((c) => c.id === parentCommentId);
+      if (parentCmt) {
+        pushNotification({
+          recipientId: parentCmt.authorId,
+          actorId: currentUserId,
+          actorName: currentAuthorObj.name,
+          actorAvatar: currentAuthorObj.avatar,
+          type: 'reply',
+          title: `${currentAuthorObj.name} replied to your comment`,
+          message: content.slice(0, 90),
+          targetPostId: postId,
+        });
+      }
+    } else {
+      pushNotification({
+        recipientId: post.authorId,
+        actorId: currentUserId,
+        actorName: currentAuthorObj.name,
+        actorAvatar: currentAuthorObj.avatar,
+        type: 'comment',
+        title: `${currentAuthorObj.name} commented on your post`,
+        message: content.slice(0, 90),
+        targetPostId: postId,
+      });
+    }
+
+    mentions.forEach((m) => {
+      pushNotification({
+        recipientId: m.userId,
+        actorId: currentUserId,
+        actorName: currentAuthorObj.name,
+        actorAvatar: currentAuthorObj.avatar,
+        type: 'mention',
+        title: `${currentAuthorObj.name} mentioned you in a discussion`,
+        message: content.slice(0, 90),
+        targetPostId: postId,
+      });
+    });
+  };
+
+  const handleEditComment = (commentId: string, newContent: string) => {
+    const existing = comments.find((c) => c.id === commentId);
+    if (!existing || existing.authorId !== currentUserId) return;
+    const updated: CommunityComment = {
+      ...existing,
+      content: newContent,
+      isEdited: true,
+      updatedAt: new Date().toISOString(),
+    };
+    setComments((prev) => {
+      const next = prev.map((c) => (c.id === commentId ? updated : c));
+      cacheCollectionLocally('comments', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.COMMENTS, updated);
+    }
+    toast.success('Comment updated.');
+  };
+
+  const handleDeleteComment = (commentId: string, postId: string) => {
+    const existing = comments.find((c) => c.id === commentId);
+    if (!existing || existing.authorId !== currentUserId) return;
+    const softDeleted: CommunityComment = { ...existing, isDeleted: true };
+    setComments((prev) => {
+      const next = prev.map((c) => (c.id === commentId ? softDeleted : c));
+      cacheCollectionLocally('comments', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.COMMENTS, softDeleted);
+    }
+
+    const post = posts.find((p) => p.id === postId);
+    if (post) {
+      const updatedPost = { ...post, commentsCount: Math.max(0, post.commentsCount - 1) };
+      setPosts((prev) => prev.map((p) => (p.id === postId ? updatedPost : p)));
+      if (canPersistCloud) {
+        void saveCommunityDocument(COLLECTIONS.POSTS, updatedPost);
+      }
+    }
+    toast.success('Comment deleted.');
+  };
+
+  const handleLikeComment = (commentId: string) => {
+    if (!requireAuth('like comments')) return;
+    const existing = comments.find((c) => c.id === commentId);
+    if (!existing) return;
+    const hasLiked = existing.likedByUserIds?.includes(currentUserId!);
+    const nextIds = hasLiked
+      ? existing.likedByUserIds.filter((id) => id !== currentUserId)
+      : [...(existing.likedByUserIds || []), currentUserId!];
+    const updated: CommunityComment = {
+      ...existing,
+      likedByUserIds: nextIds,
+      likesCount: nextIds.length,
+    };
+    setComments((prev) => {
+      const next = prev.map((c) => (c.id === commentId ? updated : c));
+      cacheCollectionLocally('comments', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.COMMENTS, updated);
+    }
+  };
+
+  const handleToggleBookmark = (postId: string) => {
+    if (!requireAuth('bookmark posts')) return;
+    const docId = `${currentUserId}_${postId}`;
+    const exists = bookmarkDocs.some((b) => b.id === docId);
+    const post = posts.find((p) => p.id === postId);
+
+    if (exists) {
+      setBookmarkDocs((prev) => {
+        const next = prev.filter((b) => b.id !== docId);
+        cacheCollectionLocally('bookmarks', next);
+        return next;
+      });
+      if (canPersistCloud) {
+        void deleteCommunityDocument(COLLECTIONS.BOOKMARKS, docId);
+      }
+      if (post) {
+        const up = { ...post, bookmarksCount: Math.max(0, (post.bookmarksCount || 0) - 1) };
+        setPosts((prev) => prev.map((p) => (p.id === postId ? up : p)));
+        if (canPersistCloud) {
+          void saveCommunityDocument(COLLECTIONS.POSTS, up);
+        }
+      }
+      toast.success('Removed from bookmarks.');
+    } else {
+      const rec = { id: docId, userId: currentUserId!, postId, createdAt: new Date().toISOString() };
+      setBookmarkDocs((prev) => {
+        const next = [rec, ...prev];
+        cacheCollectionLocally('bookmarks', next);
+        return next;
+      });
+      if (canPersistCloud) {
+        void saveCommunityDocument(COLLECTIONS.BOOKMARKS, rec);
+      }
+      if (post) {
+        const up = { ...post, bookmarksCount: (post.bookmarksCount || 0) + 1 };
+        setPosts((prev) => prev.map((p) => (p.id === postId ? up : p)));
+        if (canPersistCloud) {
+          void saveCommunityDocument(COLLECTIONS.POSTS, up);
+        }
+      }
+      trackEvent({ eventType: 'post_bookmarked', userId: currentUserId!, targetId: postId });
+      toast.success('Saved privately to Bookmarks.');
+    }
+  };
+
+  const handleCopyLink = (post: CommunityPost) => {
+    const url = `${window.location.origin}/#community?post=${post.id}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    const up = { ...post, sharesCount: (post.sharesCount || 0) + 1 };
+    setPosts((prev) => prev.map((p) => (p.id === post.id ? up : p)));
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.POSTS, up);
+    }
+    if (currentUserId) {
+      trackEvent({ eventType: 'post_shared', userId: currentUserId, targetId: post.id });
+    }
+    toast.success('Post link copied to clipboard.');
+  };
+
+  // Follow / Unfollow (One-way)
+  const handleToggleFollow = (targetUserId: string) => {
+    if (!requireAuth('follow members')) return;
+    if (targetUserId === currentUserId) return;
+    const followId = `${currentUserId}_${targetUserId}`;
+    const exists = follows.some((f) => f.id === followId);
+
+    if (exists) {
+      setFollows((prev) => {
+        const next = prev.filter((f) => f.id !== followId);
+        cacheCollectionLocally('follows', next);
+        return next;
+      });
+      if (canPersistCloud) {
+        void deleteCommunityDocument(COLLECTIONS.FOLLOWS, followId);
+      }
+      toast.success('Unfollowed member.');
+    } else {
+      const rec: CommunityFollow = {
+        id: followId,
+        followerId: currentUserId!,
+        followingId: targetUserId,
+        createdAt: new Date().toISOString(),
+      };
+      setFollows((prev) => {
+        const next = [rec, ...prev];
+        cacheCollectionLocally('follows', next);
+        return next;
+      });
+      if (canPersistCloud) {
+        void saveCommunityDocument(COLLECTIONS.FOLLOWS, rec);
+      }
+      pushNotification({
+        recipientId: targetUserId,
+        actorId: currentUserId,
+        actorName: currentAuthorObj.name,
+        actorAvatar: currentAuthorObj.avatar,
+        type: 'new_follower',
+        title: `${currentAuthorObj.name} started following you`,
+        message: 'View their Community profile.',
+        targetUserId: currentUserId,
+      });
+      toast.success('Now following member.');
+    }
+  };
+
+  // Connection Privacy Enforcement
+  const canSendConnectionTo = useCallback(
+    (target: CommunityAuthor): { allowed: boolean; reason?: string } => {
+      if (!currentUserId || target.id === currentUserId) {
+        return { allowed: false, reason: 'Sign in required' };
+      }
+      if (blockedUserIds.has(target.id)) {
+        return { allowed: false, reason: 'Blocked user' };
+      }
+      const privacy = target.connectionPrivacy || 'everyone';
+      if (privacy === 'nobody') {
+        return { allowed: false, reason: 'Member disabled connection requests' };
+      }
+      if (privacy === 'mutual') {
+        const targetConnections = new Set<string>();
+        connections.forEach((c) => {
+          if (c.status === 'accepted') {
+            if (c.senderId === target.id) targetConnections.add(c.receiverId);
+            if (c.receiverId === target.id) targetConnections.add(c.senderId);
+          }
+        });
+        let hasMutual = false;
+        acceptedConnectionIds.forEach((id) => {
+          if (targetConnections.has(id)) hasMutual = true;
+        });
+        if (!hasMutual) {
+          return { allowed: false, reason: 'Mutual connection required' };
+        }
+      }
+      return { allowed: true };
+    },
+    [currentUserId, blockedUserIds, connections, acceptedConnectionIds]
+  );
+
+  // Connections (Mutual)
+  const handleSendConnectionRequest = (targetUserId: string) => {
+    if (!requireAuth('send connection requests')) return;
+    const target = members.find((m) => m.id === targetUserId);
+    if (!target) return;
+    const check = canSendConnectionTo(target);
+    if (!check.allowed) {
+      toast.error(check.reason || 'Cannot send connection request.');
+      return;
+    }
+
+    const exists = connections.some(
+      (c) =>
+        (c.status === 'pending' || c.status === 'accepted') &&
+        ((c.senderId === currentUserId && c.receiverId === targetUserId) ||
+          (c.senderId === targetUserId && c.receiverId === currentUserId))
+    );
+    if (exists) {
+      toast('Connection request already exists.');
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const rec: CommunityConnectionRecord = {
+      id: `conn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      senderId: currentUserId!,
+      receiverId: targetUserId,
+      status: 'pending',
+      createdAt: now,
+      updatedAt: now,
+    };
+    setConnections((prev) => {
+      const next = [rec, ...prev];
+      cacheCollectionLocally('connections', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.CONNECTIONS, rec);
+    }
+
+    pushNotification({
+      recipientId: targetUserId,
+      actorId: currentUserId,
+      actorName: currentAuthorObj.name,
+      actorAvatar: currentAuthorObj.avatar,
+      type: 'connection_request',
+      title: `${currentAuthorObj.name} sent a connection request`,
+      message: 'Accept or decline in Connections.',
+      targetUserId: currentUserId,
+    });
+    toast.success(`Connection request sent to ${target.name}.`);
+  };
+
+  const handleUpdateConnection = (connectionId: string, status: CommunityConnectionRecord['status']) => {
+    const rec = connections.find((c) => c.id === connectionId);
+    if (!rec) return;
+    const updated: CommunityConnectionRecord = {
+      ...rec,
+      status,
+      updatedAt: new Date().toISOString(),
+    };
+    setConnections((prev) => {
+      const next = prev.map((c) => (c.id === connectionId ? updated : c));
+      cacheCollectionLocally('connections', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.CONNECTIONS, updated);
+    }
+
+    if (status === 'accepted') {
+      pushNotification({
+        recipientId: rec.senderId,
+        actorId: currentUserId,
+        actorName: currentAuthorObj.name,
+        actorAvatar: currentAuthorObj.avatar,
+        type: 'connection_accepted',
+        title: `${currentAuthorObj.name} accepted your connection`,
+        message: 'You can now exchange 1-to-1 private messages.',
+        targetUserId: currentUserId,
+      });
+      toast.success('Connection accepted! Private messaging unlocked.');
+    } else if (status === 'declined') {
+      toast.success('Connection request declined.');
+    } else if (status === 'cancelled') {
+      toast.success('Connection updated.');
+    }
+  };
+
+  // Messaging (Strictly Accepted Connections Only)
+  const handleSendMessage = (otherUserId: string, text: string, sharedPostId?: string) => {
+    if (!requireAuth('send private messages')) return;
+    if (!acceptedConnectionIds.has(otherUserId)) {
+      toast.error('Private messaging is only available for accepted connections.');
+      return;
+    }
+    if (blockedUserIds.has(otherUserId)) {
+      toast.error('Unblock this user before sending messages.');
+      return;
+    }
+
+    const convId = getConversationId(currentUserId!, otherUserId);
+    const now = new Date().toISOString();
+
+    const msg: CommunityMessage = {
+      id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      conversationId: convId,
+      senderId: currentUserId!,
+      receiverId: otherUserId,
+      text,
+      sharedPostId,
+      readAt: null,
+      createdAt: now,
+    };
+
+    setMessages((prev) => {
+      const next = [...prev, msg];
+      cacheCollectionLocally('messages', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.MESSAGES, msg);
+    }
+
+    const existingConv = conversations.find((c) => c.id === convId);
+    const updatedConv: CommunityConversation = {
+      id: convId,
+      participantIds: [currentUserId!, otherUserId].sort() as [string, string],
+      lastMessageText: text || 'Shared a Community post',
+      lastMessageAt: now,
+      lastSenderId: currentUserId!,
+      unreadByUserId: {
+        ...(existingConv?.unreadByUserId || {}),
+        [currentUserId!]: 0,
+        [otherUserId]: ((existingConv?.unreadByUserId?.[otherUserId] || 0) + 1),
+      },
+      createdAt: existingConv?.createdAt || now,
+    };
+
+    setConversations((prev) => {
+      const next = existingConv
+        ? prev.map((c) => (c.id === convId ? updatedConv : c))
+        : [updatedConv, ...prev];
+      cacheCollectionLocally('conversations', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.CONVERSATIONS, updatedConv);
+    }
+
+    pushNotification({
+      recipientId: otherUserId,
+      actorId: currentUserId,
+      actorName: currentAuthorObj.name,
+      actorAvatar: currentAuthorObj.avatar,
+      type: 'private_message',
+      title: `New message from ${currentAuthorObj.name}`,
+      message: text || 'Shared a Community post with you.',
+      targetConversationId: convId,
+    });
+  };
+
+  const handleOpenConversation = (otherUserId: string) => {
+    if (!requireAuth('message connections')) return;
+    if (!acceptedConnectionIds.has(otherUserId)) {
+      toast.error('You can only message accepted connections.');
+      return;
+    }
+    const convId = getConversationId(currentUserId!, otherUserId);
+    setActiveConversationId(convId);
+    setActiveSection('messages');
+
+    // Mark unread messages as read
+    const conv = conversations.find((c) => c.id === convId);
+    if (conv && (conv.unreadByUserId?.[currentUserId!] || 0) > 0) {
+      const up: CommunityConversation = {
+        ...conv,
+        unreadByUserId: { ...conv.unreadByUserId, [currentUserId!]: 0 },
+      };
+      setConversations((prev) => prev.map((c) => (c.id === convId ? up : c)));
+      if (canPersistCloud) {
+        void saveCommunityDocument(COLLECTIONS.CONVERSATIONS, up);
+      }
+    }
+  };
+
+  const handleSharePostToConnections = (recipientIds: string[], postId: string, note: string) => {
+    const post = posts.find((p) => p.id === postId);
+    if (!post) return;
+    recipientIds.forEach((uid) => {
+      handleSendMessage(uid, note || 'Thought you might find this FOGSLY Community post useful.', postId);
+    });
+    const up = { ...post, sharesCount: (post.sharesCount || 0) + recipientIds.length };
+    setPosts((prev) => prev.map((p) => (p.id === postId ? up : p)));
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.POSTS, up);
+    }
+    if (currentUserId) {
+      trackEvent({ eventType: 'post_shared', userId: currentUserId, targetId: postId });
+    }
+    toast.success(`Shared post with ${recipientIds.length} ${recipientIds.length === 1 ? 'connection' : 'connections'}.`);
+  };
+
+  // Block / Unblock Enforcement
+  const handleToggleBlock = (targetUserId: string) => {
+    if (!requireAuth('manage blocked users')) return;
+    const isCurrentlyBlocked = userSettings.blockedUserIds.includes(targetUserId);
+    const nextBlocked = isCurrentlyBlocked
+      ? userSettings.blockedUserIds.filter((id) => id !== targetUserId)
+      : [...userSettings.blockedUserIds, targetUserId];
+    const updatedSettings: CommunityUserSettings = {
+      ...userSettings,
+      blockedUserIds: nextBlocked,
+      updatedAt: new Date().toISOString(),
+    };
+    handleSaveSettings(updatedSettings);
+
+    if (!isCurrentlyBlocked) {
+      // Also cancel any active connection with blocked user
+      const activeConn = connections.find(
+        (c) =>
+          (c.status === 'accepted' || c.status === 'pending') &&
+          ((c.senderId === currentUserId && c.receiverId === targetUserId) ||
+            (c.senderId === targetUserId && c.receiverId === currentUserId))
+      );
+      if (activeConn) {
+        handleUpdateConnection(activeConn.id, 'cancelled');
+      }
+      toast.success('User blocked. They can no longer message or connect with you.');
+    } else {
+      toast.success('User unblocked.');
+    }
+  };
+
+  const handleSaveSettings = (updated: CommunityUserSettings) => {
+    setUserSettings(updated);
+    if (currentUserId) {
+      try {
+        localStorage.setItem(`fogsly_comm_profile_${currentUserId}`, JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
+      if (canPersistCloud) {
+        void saveCommunityDocument(COLLECTIONS.PROFILES, { id: currentUserId, ...updated });
+      }
+      setMembers((prev) =>
+        prev.map((m) =>
+          m.id === currentUserId
+            ? {
+                ...m,
+                name: updated.displayName,
+                headline: updated.headline,
+                bio: updated.bio,
+                skills: updated.skills,
+                interests: updated.interests,
+                connectionPrivacy: updated.connectionPrivacy,
+              }
+            : m
+        )
+      );
+    }
+  };
+
+  // Opportunity Ratings & Reviews
+  const handleSubmitRating = (payload: {
+    opportunity: ResolvedOpportunityPreview;
+    stars: 1 | 2 | 3 | 4 | 5;
+    reviewText: string;
+    verifiedInteraction: boolean;
+    interactionEvidence?: string;
+  }) => {
+    if (!requireAuth('rate opportunities')) return;
+    const ratingId = `${payload.opportunity.entitySubtype}_${payload.opportunity.sourceEntityId}_${currentUserId}`;
+    const existing = ratings.find((r) => r.id === ratingId);
+    const now = new Date().toISOString();
+
+    const record: OpportunityRating = existing
+      ? {
+          ...existing,
+          stars: payload.stars,
+          reviewText: payload.reviewText,
+          verifiedInteraction: payload.verifiedInteraction,
+          interactionEvidence: payload.interactionEvidence,
+          editHistory: [
+            ...(existing.editHistory || []),
+            { stars: existing.stars, reviewText: existing.reviewText, editedAt: now },
+          ],
+          updatedAt: now,
+        }
+      : {
+          id: ratingId,
+          entityType: payload.opportunity.entitySubtype,
+          sourceModule: payload.opportunity.sourceModule,
+          entityId: payload.opportunity.sourceEntityId,
+          entityTitle: payload.opportunity.title,
+          entityCategory: payload.opportunity.category,
+          providerId: payload.opportunity.providerId,
+          providerName: payload.opportunity.providerName,
+          providerAvatar: payload.opportunity.providerAvatar,
+          reviewerId: currentUserId!,
+          reviewerName: currentAuthorObj.name,
+          reviewerAvatar: currentAuthorObj.avatar,
+          stars: payload.stars,
+          reviewText: payload.reviewText,
+          verifiedInteraction: payload.verifiedInteraction,
+          interactionEvidence: payload.interactionEvidence,
+          status: 'active',
+          createdAt: now,
+          updatedAt: now,
+        };
+
+    setRatings((prev) => {
+      const next = existing ? prev.map((r) => (r.id === ratingId ? record : r)) : [record, ...prev];
+      cacheCollectionLocally('ratings', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.RATINGS, record);
+    }
+    toast.success(existing ? 'Rating updated.' : 'Opportunity rating submitted.');
+  };
+
+  const handleDeleteRating = (ratingId: string) => {
+    const existing = ratings.find((r) => r.id === ratingId);
+    if (!existing || existing.reviewerId !== currentUserId) return;
+    setRatings((prev) => {
+      const next = prev.filter((r) => r.id !== ratingId);
+      cacheCollectionLocally('ratings', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void deleteCommunityDocument(COLLECTIONS.RATINGS, ratingId);
+    }
+    toast.success('Rating deleted.');
+  };
+
+  // Reporting & Appeals
+  const handleSubmitReport = (reason: ReportReason, explanation: string) => {
+    if (!requireAuth('submit reports') || !reportTarget) return;
+    const report: CommunityReport = {
+      id: `rep-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      targetType: reportTarget.targetType,
+      targetId: reportTarget.targetId,
+      targetPreview: reportTarget.targetPreview,
+      targetOwnerId: reportTarget.targetOwnerId,
+      reporterId: currentUserId!,
+      reporterName: currentAuthorObj.name,
+      reason,
+      explanation,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    setReports((prev) => {
+      const next = [report, ...prev];
+      cacheCollectionLocally('reports', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.REPORTS, report);
+    }
+    toast.success('Report submitted to FOGSLY moderators for review.');
+  };
+
+  const handleAppealPost = (post: CommunityPost) => {
+    if (!requireAuth('submit an appeal')) return;
+    const appeal: CommunityAppeal = {
+      id: `appeal-${Date.now()}`,
+      userId: currentUserId!,
+      userName: currentAuthorObj.name,
+      targetType: 'post',
+      targetId: post.id,
+      reason: `Author requested moderation re-review for "${post.title || post.content.slice(0, 60)}"`,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    setAppeals((prev) => {
+      const next = [appeal, ...prev];
+      cacheCollectionLocally('appeals', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.APPEALS, appeal);
+    }
+    toast.success('Moderation appeal submitted.');
+  };
+
+  // Suggest Custom Category
+  const handleSuggestCustomCategory = (name: string) => {
+    if (!requireAuth('suggest categories')) return;
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    if (!slug || categories.some((c) => c.slug === slug || c.name.toLowerCase() === name.toLowerCase())) {
+      toast.error('This category already exists or is pending review.');
+      return;
+    }
+    const newCat: CommunityCategory = {
+      id: `cat-${slug}-${Date.now()}`,
+      name,
+      slug,
+      description: `Community-suggested category proposed by ${currentAuthorObj.name}`,
+      isDefault: false,
+      status: isAdmin ? 'active' : 'pending',
+      requestedByUserId: currentUserId,
+      requestedByName: currentAuthorObj.name,
+      createdAt: new Date().toISOString(),
+    };
+    setCategories((prev) => {
+      const next = [...prev, newCat];
+      cacheCollectionLocally('categories', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.CATEGORIES, newCat);
+    }
+    toast.success(isAdmin ? `Category "${name}" created.` : `Category "${name}" submitted for admin review.`);
+  };
+
+  // Paid Event Promotion Submission
+  const handleSubmitPromotion = (payload: {
+    event: EventItem;
+    pkg: PromotionPackage;
+    campaignNote: string;
+    paymentReference: string;
+  }) => {
+    if (!requireAuth('promote events')) return;
+    const now = new Date().toISOString();
+    const campaign: EventPromotionCampaign = {
+      id: `promo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      eventId: payload.event.id,
+      eventTitle: payload.event.title,
+      eventDate: payload.event.startDate || `${payload.event.date || ''} ${payload.event.month || ''}`.trim(),
+      eventLocation: payload.event.location || payload.event.city || payload.event.type,
+      eventBanner: payload.event.bannerImage,
+      organizerId: currentUserId!,
+      organizerName: currentAuthorObj.name,
+      packageId: payload.pkg.id,
+      packageName: payload.pkg.name,
+      placement: payload.pkg.placement,
+      label: payload.pkg.label,
+      durationDays: payload.pkg.durationDays,
+      priceAmount: payload.pkg.priceAmount,
+      currency: payload.pkg.currency,
+      campaignNote: payload.campaignNote,
+      paymentReference: payload.paymentReference || undefined,
+      paymentStatus: payload.paymentReference ? 'pending_verification' : 'unpaid',
+      status: 'pending_review',
+      impressions: 0,
+      uniqueViewerIds: [],
+      clicks: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+    setPromotions((prev) => {
+      const next = [campaign, ...prev];
+      cacheCollectionLocally('promotions', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.PROMOTIONS, campaign);
+    }
+    toast.success('Event promotion submitted for review & payment verification.');
+  };
+
+  // Promotion Real Impressions & Clicks
+  const handlePromotionImpression = useCallback(
+    (promoId: string) => {
+      setPromotions((prev) =>
+        prev.map((p) => {
+          if (p.id !== promoId) return p;
+          const uid = currentUserId || 'guest';
+          const uniqueViewerIds = p.uniqueViewerIds.includes(uid) ? p.uniqueViewerIds : [...p.uniqueViewerIds, uid];
+          const up = { ...p, impressions: (p.impressions || 0) + 1, uniqueViewerIds };
+          if (canPersistCloud) {
+            void saveCommunityDocument(COLLECTIONS.PROMOTIONS, up);
+          }
+          return up;
+        })
+      );
+      trackEvent({ eventType: 'promotion_impression', userId: currentUserId || 'guest', targetId: promoId });
+    },
+    [currentUserId, trackEvent, canPersistCloud]
+  );
+
+  const handlePromotionClick = (promo: EventPromotionCampaign) => {
+    setPromotions((prev) =>
+      prev.map((p) => {
+        if (p.id !== promo.id) return p;
+        const up = { ...p, clicks: (p.clicks || 0) + 1 };
+        if (canPersistCloud) {
+          void saveCommunityDocument(COLLECTIONS.PROMOTIONS, up);
+        }
+        return up;
+      })
+    );
+    trackEvent({
+      eventType: 'promotion_click',
+      userId: currentUserId || 'guest',
+      targetId: promo.id,
+      sourceModule: 'events',
+    });
+    navigate('events');
+  };
+
+  // Source Attachment Navigation + Real Click Tracking
+  const handleOpenAttachment = (preview: ResolvedOpportunityPreview) => {
+    trackEvent({
+      eventType: preview.sourceModule === 'fog-jobs' ? 'job_attachment_click' : 'event_attachment_click',
+      userId: currentUserId || 'guest',
+      targetId: preview.sourceEntityId,
+      sourceModule: preview.sourceModule,
+    });
+    navigate(preview.sourceModule);
+  };
+
+  // ============================================================================
+  // ADMIN MODERATION HANDLERS (PROTECTED BY isAdmin)
+  // ============================================================================
+
+  const handleModeratePost = (
+    postId: string,
+    decision: 'approved' | 'rejected' | 'changes_requested' | 'removed' | 'restored',
+    reason: string
+  ) => {
+    if (!isAdmin) return;
+    const post = posts.find((p) => p.id === postId);
+    if (!post) return;
+    const now = new Date().toISOString();
+    const newStatus = decision === 'restored' ? 'approved' : decision;
+    const updated: CommunityPost = {
+      ...post,
+      status: newStatus,
+      reviewedBy: currentUserId,
+      reviewedAt: now,
+      publishedAt: newStatus === 'approved' ? post.publishedAt || now : post.publishedAt,
+      rejectionReason: decision === 'rejected' ? reason : post.rejectionReason,
+      moderatorNote: decision === 'changes_requested' ? reason : post.moderatorNote,
+      updatedAt: now,
+    };
+
+    setPosts((prev) => {
+      const next = prev.map((p) => (p.id === postId ? updated : p));
+      cacheCollectionLocally('posts', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.POSTS, updated);
+    }
+
+    const actionMap: Record<typeof decision, ModerationAuditLog['action']> = {
+      approved: 'approve_post',
+      rejected: 'reject_post',
+      changes_requested: 'request_changes',
+      removed: 'remove_post',
+      restored: 'restore_post',
+    };
+    appendAuditLog({
+      action: actionMap[decision],
+      targetType: 'post',
+      targetId: postId,
+      previousStatus: post.status,
+      newStatus,
+      reason,
+    });
+
+    const notifType =
+      decision === 'approved' || decision === 'restored'
+        ? 'post_approved'
+        : decision === 'rejected'
+        ? 'post_rejected'
+        : 'post_changes_requested';
+
+    pushNotification({
+      recipientId: post.authorId,
+      actorId: 'fogsly-moderation-team',
+      actorName: 'FOGSLY Moderation',
+      type: notifType,
+      title:
+        decision === 'approved'
+          ? 'Your post was approved!'
+          : decision === 'rejected'
+          ? 'Your post was not approved'
+          : decision === 'changes_requested'
+          ? 'Changes requested on your post'
+          : `Post moderation update (${decision})`,
+      message: reason || post.title || post.content.slice(0, 80),
+      targetPostId: postId,
+    });
+    toast.success(
+      decision === 'approved'
+        ? 'Post approved and published to the Community Feed!'
+        : `Post marked as ${newStatus}.`
+    );
+  };
+
+  const handleUpdateReportStatus = (reportId: string, status: ReportStatus, note: string) => {
+    if (!isAdmin) return;
+    const rep = reports.find((r) => r.id === reportId);
+    if (!rep) return;
+    const updated: CommunityReport = {
+      ...rep,
+      status,
+      moderatorId: currentUserId,
+      moderatorNote: note,
+      resolvedAt: status === 'resolved' || status === 'dismissed' ? new Date().toISOString() : undefined,
+    };
+    setReports((prev) => {
+      const next = prev.map((r) => (r.id === reportId ? updated : r));
+      cacheCollectionLocally('reports', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.REPORTS, updated);
+    }
+    appendAuditLog({
+      action: status === 'dismissed' ? 'dismiss_report' : status === 'escalated' ? 'escalate_report' : 'resolve_report',
+      targetType: 'report',
+      targetId: reportId,
+      previousStatus: rep.status,
+      newStatus: status,
+      reason: note,
+    });
+    pushNotification({
+      recipientId: rep.reporterId,
+      actorId: currentUserId,
+      type: 'moderation_outcome',
+      title: 'Update on your Community report',
+      message: `Report status updated to ${status.replace('_', ' ')}.`,
+    });
+    toast.success(`Report marked ${status.replace('_', ' ')}.`);
+  };
+
+  const handleResolveAppeal = (appealId: string, decision: 'approved' | 'rejected', note: string) => {
+    if (!isAdmin) return;
+    const ap = appeals.find((a) => a.id === appealId);
+    if (!ap) return;
+    const up: CommunityAppeal = { ...ap, status: decision, moderatorNote: note };
+    setAppeals((prev) => {
+      const next = prev.map((a) => (a.id === appealId ? up : a));
+      cacheCollectionLocally('appeals', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.APPEALS, up);
+    }
+    if (decision === 'approved' && ap.targetType === 'post') {
+      handleModeratePost(ap.targetId, 'approved', 'Approved upon appeal review');
+    }
+    toast.success(`Appeal ${decision}.`);
+  };
+
+  const handleModerateUser = (userId: string, status: UserModerationStatus, reason: string) => {
+    if (!isAdmin) return;
+    setMembers((prev) => prev.map((m) => (m.id === userId ? { ...m, moderationStatus: status } : m)));
+    appendAuditLog({
+      action:
+        status === 'warned'
+          ? 'warn_user'
+          : status === 'restricted'
+          ? 'restrict_user'
+          : status === 'suspended'
+          ? 'suspend_user'
+          : 'restore_user',
+      targetType: 'user',
+      targetId: userId,
+      newStatus: status,
+      reason,
+    });
+    pushNotification({
+      recipientId: userId,
+      actorId: currentUserId,
+      type: 'moderation_outcome',
+      title: `Account status update: ${status}`,
+      message: reason,
+    });
+    toast.success(`Member moderation status set to ${status}.`);
+  };
+
+  const handleManageCategory = (action: {
+    type: 'create' | 'rename' | 'disable' | 'enable' | 'approve' | 'merge';
+    categoryId?: string;
+    name?: string;
+    description?: string;
+    mergeTargetSlug?: string;
+  }) => {
+    if (!isAdmin) return;
+    if (action.type === 'create' && action.name) {
+      handleSuggestCustomCategory(action.name);
+      return;
+    }
+    if (!action.categoryId) return;
+
+    if (action.type === 'merge' && action.mergeTargetSlug) {
+      const sourceCat = categories.find((c) => c.id === action.categoryId);
+      const targetCat = categories.find((c) => c.slug === action.mergeTargetSlug);
+      if (!sourceCat || !targetCat || sourceCat.id === targetCat.id) return;
+
+      setCategories((prev) => {
+        const next = prev.map((c) => {
+          if (c.id !== sourceCat.id) return c;
+          const updated: CommunityCategory = {
+            ...c,
+            status: 'merged',
+            mergedIntoSlug: targetCat.slug,
+          };
+          if (canPersistCloud) {
+            void saveCommunityDocument(COLLECTIONS.CATEGORIES, updated);
+          }
+          return updated;
+        });
+        cacheCollectionLocally('categories', next);
+        return next;
+      });
+
+      // Reassign posts from merged category to target category
+      setPosts((prev) => {
+        const next = prev.map((p) => {
+          if (p.category !== sourceCat.name) return p;
+          const updatedPost = { ...p, category: targetCat.name };
+          if (canPersistCloud) {
+            void saveCommunityDocument(COLLECTIONS.POSTS, updatedPost);
+          }
+          return updatedPost;
+        });
+        cacheCollectionLocally('posts', next);
+        return next;
+      });
+
+      appendAuditLog({
+        action: 'manage_category',
+        targetType: 'category',
+        targetId: sourceCat.id,
+        previousStatus: sourceCat.status,
+        newStatus: 'merged',
+        reason: `Merged "${sourceCat.name}" into "${targetCat.name}"`,
+      });
+      toast.success(`Merged "${sourceCat.name}" into "${targetCat.name}".`);
+      return;
+    }
+
+    setCategories((prev) => {
+      const next = prev.map((c) => {
+        if (c.id !== action.categoryId) return c;
+        let updated = { ...c };
+        if (action.type === 'rename' && action.name) updated.name = action.name;
+        if (action.type === 'disable') updated.status = 'disabled';
+        if (action.type === 'enable' || action.type === 'approve') updated.status = 'active';
+        if (canPersistCloud) {
+          void saveCommunityDocument(COLLECTIONS.CATEGORIES, updated);
+        }
+        return updated;
+      });
+      cacheCollectionLocally('categories', next);
+      return next;
+    });
+    appendAuditLog({
+      action: 'manage_category',
+      targetType: 'category',
+      targetId: action.categoryId,
+      reason: `Category action: ${action.type}`,
+    });
+    toast.success('Category updated.');
+  };
+
+  const handleRemoveRatingAdmin = (ratingId: string, reason: string) => {
+    if (!isAdmin) return;
+    const r = ratings.find((x) => x.id === ratingId);
+    if (!r) return;
+    const up: OpportunityRating = { ...r, status: 'removed', removalReason: reason, removedBy: currentUserId };
+    setRatings((prev) => {
+      const next = prev.map((x) => (x.id === ratingId ? up : x));
+      cacheCollectionLocally('ratings', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.RATINGS, up);
+    }
+    appendAuditLog({
+      action: 'remove_rating',
+      targetType: 'rating',
+      targetId: ratingId,
+      previousStatus: r.status,
+      newStatus: 'removed',
+      reason,
+    });
+    toast.success('Rating removed and logged.');
+  };
+
+  const handlePublishAnnouncement = (title: string, content: string, category: string, pinned: boolean) => {
+    if (!isAdmin) return;
+    void handleCreateOrEditPost({
+      type: 'announcement',
+      title,
+      content,
+      category,
+      keywords: ['official', 'announcement'],
+      tags: ['fogsly-official'],
+      mentions: [],
+      media: [],
+      attachments: [],
+      asDraft: false,
+      isOfficialAnnouncement: true,
+    });
+    if (!pinned) {
+      // handled cleanly
+    }
+  };
+
+  const handleSavePackage = (pkg: PromotionPackage) => {
+    if (!isAdmin) return;
+    setPromoPackages((prev) => {
+      const exists = prev.some((p) => p.id === pkg.id);
+      const next = exists ? prev.map((p) => (p.id === pkg.id ? pkg : p)) : [...prev, pkg];
+      cacheCollectionLocally('promo_packages', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.PROMO_PACKAGES, pkg);
+    }
+    toast.success('Promotion package saved.');
+  };
+
+  const handleModeratePromotion = (
+    promotionId: string,
+    action: 'verify_payment' | 'approve' | 'reject' | 'refund',
+    reason?: string
+  ) => {
+    if (!isAdmin) return;
+    const camp = promotions.find((p) => p.id === promotionId);
+    if (!camp) return;
+    const now = new Date();
+    let updated: EventPromotionCampaign = { ...camp, updatedAt: now.toISOString() };
+
+    if (action === 'verify_payment') {
+      updated.paymentStatus = 'verified';
+      appendAuditLog({
+        action: 'verify_payment',
+        targetType: 'promotion',
+        targetId: promotionId,
+        previousStatus: camp.paymentStatus,
+        newStatus: 'verified',
+        reason: 'Payment verified by administrator',
+      });
+    } else if (action === 'approve') {
+      if (camp.paymentStatus !== 'verified') {
+        toast.error('Payment must be verified before activating a promotion.');
+        return;
+      }
+      const expires = new Date(now.getTime() + camp.durationDays * 24 * 60 * 60 * 1000);
+      updated.status = 'active';
+      updated.startsAt = now.toISOString();
+      updated.expiresAt = expires.toISOString();
+      appendAuditLog({
+        action: 'approve_promotion',
+        targetType: 'promotion',
+        targetId: promotionId,
+        previousStatus: camp.status,
+        newStatus: 'active',
+        reason: 'Promotion approved and activated',
+      });
+    } else if (action === 'refund') {
+      updated.paymentStatus = 'refunded';
+      appendAuditLog({
+        action: 'refund_promotion',
+        targetType: 'promotion',
+        targetId: promotionId,
+        previousStatus: camp.paymentStatus,
+        newStatus: 'refunded',
+        reason: reason || 'Refund / FOGSLY credit issued for declined campaign',
+      });
+    } else {
+      updated.status = 'rejected';
+      updated.rejectionReason = reason || 'Promotion request declined';
+      appendAuditLog({
+        action: 'reject_promotion',
+        targetType: 'promotion',
+        targetId: promotionId,
+        previousStatus: camp.status,
+        newStatus: 'rejected',
+        reason: updated.rejectionReason,
+      });
+    }
+
+    setPromotions((prev) => {
+      const next = prev.map((p) => (p.id === promotionId ? updated : p));
+      cacheCollectionLocally('promotions', next);
+      return next;
+    });
+    if (canPersistCloud) {
+      void saveCommunityDocument(COLLECTIONS.PROMOTIONS, updated);
+    }
+
+    pushNotification({
+      recipientId: camp.organizerId,
+      actorId: currentUserId,
+      type: 'promotion_update',
+      title: `Event Promotion Update: ${camp.eventTitle}`,
+      message:
+        action === 'verify_payment'
+          ? 'Your payment has been verified.'
+          : action === 'approve'
+          ? `Your ${camp.label} campaign is now live for ${camp.durationDays} days.`
+          : action === 'refund'
+          ? 'Your paid promotion refund / FOGSLY credit has been processed.'
+          : updated.rejectionReason || 'Campaign was not approved.',
+      targetPromotionId: camp.id,
+    });
+    toast.success('Promotion campaign updated.');
+  };
+
+  // Sign-In Quick Handler using existing FOGSLY authService
+  const handleQuickSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const id = signInIdentifier.trim();
+    if (!id) return;
+    await signIn({ email: id, password: signInPassword || '123456' });
+    setSignInModalOpen(false);
+    setSignInIdentifier('');
+    toast.success('Signed in to FOGSLY.');
+  };
+
+  // Helper to render PostCard consistently
+  const renderPostCard = (post: CommunityPost, showStatusBanner = false, openCommentsInitially = false) => (
+    <PostCard
+      key={post.id}
+      post={post}
+      comments={comments}
+      allMembers={members}
+      liveJobs={liveJobs}
+      liveEvents={liveEvents}
+      ratings={ratings}
+      currentUserId={currentUserId}
+      isBookmarked={myBookmarkedPostIds.has(post.id)}
+      showStatusBanner={showStatusBanner}
+      defaultCommentsOpen={openCommentsInitially || focusedPostId === post.id}
+      onReact={handleReact}
+      onAddComment={handleAddComment}
+      onEditComment={handleEditComment}
+      onDeleteComment={handleDeleteComment}
+      onLikeComment={handleLikeComment}
+      onToggleBookmark={handleToggleBookmark}
+      onCopyLink={handleCopyLink}
+      onShareWithConnection={(p) => {
+        if (!requireAuth('share posts with connections')) return;
+        setSharePost(p);
+      }}
+      onEditPost={(p) => {
+        setComposerReturnSection(activeSection === 'create-post' ? 'feed' : activeSection);
+        setEditingPost(p);
+        setComposerAutoPhoto(false);
+        setComposerInitialPicker('none');
+        setActiveSection('create-post');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }}
+      onDeletePost={handleDeletePost}
+      onReportTarget={(target) => {
+        if (!requireAuth('report content')) return;
+        setReportTarget(target);
+      }}
+      onOpenProfile={(author) => setProfileModalMember(author)}
+      onOpenAttachment={handleOpenAttachment}
+      onRateAttachment={(preview) => setRatingOpportunity(preview)}
+      onSelectTagOrCategory={(val, kind) => {
+        setActiveSection('feed');
+        if (kind === 'category') {
+          setSelectedCategory(val);
+        } else {
+          setSearchQuery(val);
+        }
+      }}
+      onAppealPost={handleAppealPost}
+      onVotePoll={handleVotePoll}
+      onAcceptAnswer={handleAcceptAnswer}
+    />
+  );
+
+  const openPostInFeed = (postId: string) => {
+    setFocusedPostId(postId);
+    setActiveSection('feed');
+    setSelectedCategory('All');
+    setSearchQuery('');
     setTimeout(() => {
-      setToastMessage((current) => (current === msg ? null : current));
-    }, 2800);
-  }, []);
+      document.getElementById(`community-post-${postId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 100);
+  };
 
-  const scrollToTop = () => {
+  const openComposerWithOptions = (opts?: {
+    type?: CommunityPostType;
+    autoPhoto?: boolean;
+    picker?: 'none' | 'fog-jobs' | 'events';
+  }) => {
+    if (!requireAuth('create a post')) return;
+    setComposerReturnSection(activeSection === 'create-post' ? 'feed' : activeSection);
+    setEditingPost(null);
+    setComposerInitialType(opts?.type || 'discussion');
+    setComposerAutoPhoto(Boolean(opts?.autoPhoto));
+    setComposerInitialPicker(opts?.picker || 'none');
+    setComposerInitialAttachments(undefined);
+    setComposerInitialTitle(undefined);
+    setActiveSection('create-post');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // State update helpers with persistence
-  const updatePosts = (newPosts: CommunityPost[]) => {
-    setPosts(newPosts);
-    saveStoredPosts(newPosts);
+  const handleCloseComposerPage = () => {
+    setEditingPost(null);
+    setComposerAutoPhoto(false);
+    setComposerInitialPicker('none');
+    setComposerInitialType('discussion');
+    setComposerInitialAttachments(undefined);
+    setComposerInitialTitle(undefined);
+    setActiveSection(composerReturnSection === 'create-post' ? 'feed' : composerReturnSection);
   };
 
-  const updatePending = (newPending: CommunityPost[]) => {
-    setPendingPosts(newPending);
-    saveStoredPendingPosts(newPending);
+  const pendingIncomingCount = connections.filter(
+    (c) => c.status === 'pending' && c.receiverId === currentUserId
+  ).length;
+  const adminPendingPosts = posts.filter((p) => p.status === 'pending' || p.status === 'changes_requested').length;
+  const adminOpenReports = reports.filter((r) => r.status === 'pending' || r.status === 'under_review' || r.status === 'escalated').length;
+
+  const sidebarCounts = {
+    myPosts: myPosts.length,
+    publishedMyPosts: myPosts.filter((p) => p.status === 'approved').length,
+    draftMyPosts: myPosts.filter((p) => p.status === 'draft').length,
+    pendingMyPosts: myPosts.filter((p) => p.status === 'pending' || p.status === 'changes_requested').length,
+    pendingConnectionRequests: pendingIncomingCount,
+    unreadMessages: unreadMessagesCount,
+    unreadNotifications: unreadNotifCount,
+    bookmarks: myBookmarkedPostIds.size,
+    adminPendingPosts,
+    adminOpenReports,
   };
 
-  const updateNotifications = (newNotifs: CommunityNotification[]) => {
-    setNotifications(newNotifs);
-    saveStoredNotifications(newNotifs);
-  };
-
-  const updateConnections = (newConns: CommunityConnection[]) => {
-    setConnections(newConns);
-    saveStoredConnections(newConns);
-  };
-
-  // Post Actions
-  const handleLikePost = useCallback((postId: string) => {
-    setPosts((prev) => {
-      let targetPost: CommunityPost | undefined;
-      let becameLiked = false;
-      const updated = prev.map((p) => {
-        if (p.id === postId) {
-          targetPost = p;
-          const currentlyLiked = !!p.likedByMe;
-          const currentlyDisliked = !!p.dislikedByMe;
-          let newLikes = p.likesCount || 0;
-          let newDislikes = p.dislikesCount || 0;
-
-          if (currentlyLiked) {
-            newLikes = Math.max(0, newLikes - 1);
-            return { ...p, likedByMe: false, likesCount: newLikes };
-          } else {
-            becameLiked = true;
-            newLikes += 1;
-            if (currentlyDisliked) {
-              newDislikes = Math.max(0, newDislikes - 1);
-            }
-            return {
-              ...p,
-              likedByMe: true,
-              dislikedByMe: false,
-              likesCount: newLikes,
-              dislikesCount: newDislikes,
-            };
-          }
-        }
-        return p;
-      });
-      saveStoredPosts(updated);
-
-      if (becameLiked && targetPost) {
-        const actorName = currentUser?.displayName || currentUser?.name || 'You';
-        const notif: CommunityNotification = {
-          id: `notif-like-${Date.now()}`,
-          title: `${actorName} liked your discussion`,
-          message: `"${targetPost.title.substring(0, 50)}${targetPost.title.length > 50 ? '...' : ''}" received a new like!`,
-          timestamp: 'Just now',
-          read: false,
-          type: 'like',
-          targetPostId: postId,
-          senderName: actorName,
-          senderAvatar: currentUser?.photoURL || currentUser?.avatar || undefined,
-        };
-        setNotifications((nPrev) => {
-          const nUp = [notif, ...nPrev];
-          saveStoredNotifications(nUp);
-          return nUp;
-        });
-        setRealtimeAlert(notif);
-        playNotificationChime();
-      }
-
-      return updated;
-    });
-  }, [currentUser]);
-
-  const handleDislikePost = useCallback((postId: string) => {
-    setPosts((prev) => {
-      const updated = prev.map((p) => {
-        if (p.id === postId) {
-          const currentlyLiked = !!p.likedByMe;
-          const currentlyDisliked = !!p.dislikedByMe;
-          let newLikes = p.likesCount || 0;
-          let newDislikes = p.dislikesCount || 0;
-
-          if (currentlyDisliked) {
-            newDislikes = Math.max(0, newDislikes - 1);
-            return { ...p, dislikedByMe: false, dislikesCount: newDislikes };
-          } else {
-            newDislikes += 1;
-            if (currentlyLiked) {
-              newLikes = Math.max(0, newLikes - 1);
-            }
-            return {
-              ...p,
-              dislikedByMe: true,
-              likedByMe: false,
-              likesCount: newLikes,
-              dislikesCount: newDislikes,
-            };
-          }
-        }
-        return p;
-      });
-      saveStoredPosts(updated);
-      return updated;
-    });
-  }, []);
-
-  const handleIncrementView = useCallback((postId: string) => {
-    setPosts((prev) => {
-      const updated = prev.map((p) => {
-        if (p.id === postId) {
-          return {
-            ...p,
-            viewsCount: (p.viewsCount || 0) + 1,
-          };
-        }
-        return p;
-      });
-      saveStoredPosts(updated);
-      return updated;
-    });
-  }, []);
-
-  const handleSavePost = useCallback((postId: string) => {
-    setPosts((prev) => {
-      const updated = prev.map((p) => {
-        if (p.id === postId) {
-          const saved = !p.savedByMe;
-          return { ...p, savedByMe: saved };
-        }
-        return p;
-      });
-      saveStoredPosts(updated);
-      const post = updated.find((p) => p.id === postId);
-      showToast(post?.savedByMe ? 'Saved to bookmarks' : 'Removed from bookmarks');
-      return updated;
-    });
-  }, [showToast]);
-
-  const handleVotePoll = useCallback((postId: string, optionId: string) => {
-    setPosts((prev) => {
-      const updated = prev.map((p) => {
-        if (p.id === postId && p.pollData) {
-          const prevVotedId = p.pollData.userVotedOptionId;
-          if (prevVotedId === optionId) return p;
-
-          const updatedOptions = p.pollData.options.map((opt) => {
-            if (opt.id === optionId) return { ...opt, votes: opt.votes + 1 };
-            if (opt.id === prevVotedId) return { ...opt, votes: Math.max(0, opt.votes - 1) };
-            return opt;
-          });
-
-          const totalVotes = updatedOptions.reduce((acc, o) => acc + o.votes, 0);
-
-          return {
-            ...p,
-            pollData: {
-              ...p.pollData,
-              totalVotes,
-              userVotedOptionId: optionId,
-              options: updatedOptions,
-            },
-          };
-        }
-        return p;
-      });
-      saveStoredPosts(updated);
-      showToast('Vote recorded');
-      return updated;
-    });
-  }, [showToast]);
-
-  const handleAddComment = useCallback((postId: string, text: string) => {
-    const actorName = currentUser?.displayName || currentUser?.name || 'You (Member)';
-    const newComment = {
-      id: `comm-${Date.now()}`,
-      postId,
-      author: {
-        id: currentUser?.uid || 'user-current',
-        name: actorName,
-        role: 'Community Builder',
-        avatar: currentUser?.photoURL || currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-        verified: false,
-        isCurrentUser: true,
-      },
-      content: text,
-      createdAt: 'Just now',
-      likesCount: 0,
-      dislikesCount: 0,
-      likedByMe: false,
-      dislikedByMe: false,
-      replies: [],
-    };
-
-    setPosts((prev) => {
-      let targetPost: CommunityPost | undefined;
-      const updated = prev.map((p) => {
-        if (p.id === postId) {
-          targetPost = p;
-          return {
-            ...p,
-            commentsCount: (p.commentsCount || 0) + 1,
-            comments: [...(p.comments || []), newComment],
-          };
-        }
-        return p;
-      });
-      saveStoredPosts(updated);
-
-      if (targetPost) {
-        const notif: CommunityNotification = {
-          id: `notif-comm-${Date.now()}`,
-          title: `${actorName} commented on discussion`,
-          message: `"${text.substring(0, 65)}${text.length > 65 ? '...' : ''}"`,
-          timestamp: 'Just now',
-          read: false,
-          type: 'comment',
-          targetPostId: postId,
-          senderName: actorName,
-          senderAvatar: newComment.author.avatar,
-        };
-
-        setNotifications((nPrev) => {
-          const nUp = [notif, ...nPrev];
-          saveStoredNotifications(nUp);
-          return nUp;
-        });
-        setRealtimeAlert(notif);
-        playNotificationChime();
-      }
-
-      showToast('Comment published');
-      return updated;
-    });
-  }, [currentUser, showToast]);
-
-  const handleAddReply = useCallback((postId: string, commentId: string, text: string, replyingToAuthorName?: string) => {
-    const actorName = currentUser?.displayName || currentUser?.name || 'You (Member)';
-    const newReply = {
-      id: `reply-${Date.now()}`,
-      commentId,
-      author: {
-        id: currentUser?.uid || 'user-current',
-        name: actorName,
-        role: 'Community Builder',
-        avatar: currentUser?.photoURL || currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-        verified: false,
-        isCurrentUser: true,
-      },
-      content: text,
-      createdAt: 'Just now',
-      likesCount: 0,
-      dislikesCount: 0,
-      likedByMe: false,
-      dislikedByMe: false,
-      replyingToAuthorName,
-    };
-
-    setPosts((prev) => {
-      let targetPost: CommunityPost | undefined;
-      const updated = prev.map((p) => {
-        if (p.id === postId) {
-          targetPost = p;
-          const updatedComments = (p.comments || []).map((c) => {
-            if (c.id === commentId) {
-              return {
-                ...c,
-                replies: [...(c.replies || []), newReply],
-              };
-            }
-            return c;
-          });
-          return {
-            ...p,
-            commentsCount: (p.commentsCount || 0) + 1,
-            comments: updatedComments,
-          };
-        }
-        return p;
-      });
-      saveStoredPosts(updated);
-
-      const recipient = replyingToAuthorName || 'your comment';
-      const notif: CommunityNotification = {
-        id: `notif-reply-${Date.now()}`,
-        title: `${actorName} replied to ${recipient}`,
-        message: `"${text.substring(0, 65)}${text.length > 65 ? '...' : ''}"`,
-        timestamp: 'Just now',
-        read: false,
-        type: 'reply',
-        targetPostId: postId,
-        senderName: actorName,
-        senderAvatar: newReply.author.avatar,
-      };
-
-      setNotifications((nPrev) => {
-        const nUp = [notif, ...nPrev];
-        saveStoredNotifications(nUp);
-        return nUp;
-      });
-      setRealtimeAlert(notif);
-      playNotificationChime();
-      showToast('Reply published to conversation');
-
-      return updated;
-    });
-  }, [currentUser, showToast]);
-
-  const handleLikeComment = useCallback((postId: string, commentId: string) => {
-    setPosts((prev) => {
-      let becameLiked = false;
-      let targetCommentSnippet = '';
-      const updated = prev.map((p) => {
-        if (p.id === postId) {
-          const updatedComments = (p.comments || []).map((c) => {
-            if (c.id === commentId) {
-              targetCommentSnippet = c.content;
-              const currentlyLiked = !!c.likedByMe;
-              const currentlyDisliked = !!c.dislikedByMe;
-              let newLikes = c.likesCount || 0;
-              let newDislikes = c.dislikesCount || 0;
-
-              if (currentlyLiked) {
-                newLikes = Math.max(0, newLikes - 1);
-                return { ...c, likedByMe: false, likesCount: newLikes };
-              } else {
-                becameLiked = true;
-                newLikes += 1;
-                if (currentlyDisliked) {
-                  newDislikes = Math.max(0, newDislikes - 1);
-                }
-                return {
-                  ...c,
-                  likedByMe: true,
-                  dislikedByMe: false,
-                  likesCount: newLikes,
-                  dislikesCount: newDislikes,
-                };
-              }
-            }
-            return c;
-          });
-          return { ...p, comments: updatedComments };
-        }
-        return p;
-      });
-      saveStoredPosts(updated);
-
-      if (becameLiked) {
-        const actorName = currentUser?.displayName || currentUser?.name || 'Someone';
-        const notif: CommunityNotification = {
-          id: `notif-like-comm-${Date.now()}`,
-          title: `${actorName} liked your comment`,
-          message: `"${targetCommentSnippet.substring(0, 50)}${targetCommentSnippet.length > 50 ? '...' : ''}" received a reaction!`,
-          timestamp: 'Just now',
-          read: false,
-          type: 'like',
-          targetPostId: postId,
-          senderName: actorName,
-        };
-
-        setNotifications((nPrev) => {
-          const nUp = [notif, ...nPrev];
-          saveStoredNotifications(nUp);
-          return nUp;
-        });
-        setRealtimeAlert(notif);
-        playNotificationChime();
-      }
-
-      return updated;
-    });
-  }, [currentUser]);
-
-  const handleDislikeComment = useCallback((postId: string, commentId: string) => {
-    setPosts((prev) => {
-      const updated = prev.map((p) => {
-        if (p.id === postId) {
-          const updatedComments = (p.comments || []).map((c) => {
-            if (c.id === commentId) {
-              const currentlyLiked = !!c.likedByMe;
-              const currentlyDisliked = !!c.dislikedByMe;
-              let newLikes = c.likesCount || 0;
-              let newDislikes = c.dislikesCount || 0;
-
-              if (currentlyDisliked) {
-                newDislikes = Math.max(0, newDislikes - 1);
-                return { ...c, dislikedByMe: false, dislikesCount: newDislikes };
-              } else {
-                newDislikes += 1;
-                if (currentlyLiked) {
-                  newLikes = Math.max(0, newLikes - 1);
-                }
-                return {
-                  ...c,
-                  dislikedByMe: true,
-                  likedByMe: false,
-                  likesCount: newLikes,
-                  dislikesCount: newDislikes,
-                };
-              }
-            }
-            return c;
-          });
-          return { ...p, comments: updatedComments };
-        }
-        return p;
-      });
-      saveStoredPosts(updated);
-      return updated;
-    });
-  }, []);
-
-  const handleLikeReply = useCallback((postId: string, commentId: string, replyId: string) => {
-    setPosts((prev) => {
-      const updated = prev.map((p) => {
-        if (p.id === postId) {
-          const updatedComments = (p.comments || []).map((c) => {
-            if (c.id === commentId) {
-              const updatedReplies = (c.replies || []).map((r) => {
-                if (r.id === replyId) {
-                  const currentlyLiked = !!r.likedByMe;
-                  const currentlyDisliked = !!r.dislikedByMe;
-                  let newLikes = r.likesCount || 0;
-                  let newDislikes = r.dislikesCount || 0;
-
-                  if (currentlyLiked) {
-                    newLikes = Math.max(0, newLikes - 1);
-                    return { ...r, likedByMe: false, likesCount: newLikes };
-                  } else {
-                    newLikes += 1;
-                    if (currentlyDisliked) {
-                      newDislikes = Math.max(0, newDislikes - 1);
-                    }
-                    return {
-                      ...r,
-                      likedByMe: true,
-                      dislikedByMe: false,
-                      likesCount: newLikes,
-                      dislikesCount: newDislikes,
-                    };
-                  }
-                }
-                return r;
-              });
-              return { ...c, replies: updatedReplies };
-            }
-            return c;
-          });
-          return { ...p, comments: updatedComments };
-        }
-        return p;
-      });
-      saveStoredPosts(updated);
-      return updated;
-    });
-  }, []);
-
-  const handleDislikeReply = useCallback((postId: string, commentId: string, replyId: string) => {
-    setPosts((prev) => {
-      const updated = prev.map((p) => {
-        if (p.id === postId) {
-          const updatedComments = (p.comments || []).map((c) => {
-            if (c.id === commentId) {
-              const updatedReplies = (c.replies || []).map((r) => {
-                if (r.id === replyId) {
-                  const currentlyLiked = !!r.likedByMe;
-                  const currentlyDisliked = !!r.dislikedByMe;
-                  let newLikes = r.likesCount || 0;
-                  let newDislikes = r.dislikesCount || 0;
-
-                  if (currentlyDisliked) {
-                    newDislikes = Math.max(0, newDislikes - 1);
-                    return { ...r, dislikedByMe: false, dislikesCount: newDislikes };
-                  } else {
-                    newDislikes += 1;
-                    if (currentlyLiked) {
-                      newLikes = Math.max(0, newLikes - 1);
-                    }
-                    return {
-                      ...r,
-                      dislikedByMe: true,
-                      likedByMe: false,
-                      likesCount: newLikes,
-                      dislikesCount: newDislikes,
-                    };
-                  }
-                }
-                return r;
-              });
-              return { ...c, replies: updatedReplies };
-            }
-            return c;
-          });
-          return { ...p, comments: updatedComments };
-        }
-        return p;
-      });
-      saveStoredPosts(updated);
-      return updated;
-    });
-  }, []);
-
-  // Post Creation
-  const handleCreatePost = (newPost: Partial<CommunityPost>) => {
-    const completePost: CommunityPost = {
-      id: newPost.id || `post-${Date.now()}`,
-      communityId: 'fogsly-universal',
-      author: newPost.author!,
-      type: newPost.type || 'question',
-      title: newPost.title || '',
-      content: newPost.content || '',
-      tags: newPost.tags || ['General'],
-      createdAt: 'Just now',
-      likesCount: 0,
-      commentsCount: 0,
-      comments: [],
-      status: 'pending',
-      pollData: newPost.pollData,
-      networkingData: newPost.networkingData,
-      opportunityData: newPost.opportunityData,
-      eventData: newPost.eventData,
-    };
-
-    const newPending = [completePost, ...pendingPosts];
-    updatePending(newPending);
-    showToast('Post submitted for review. Moderators review submissions promptly.');
-  };
-
-  // Moderation
-  const handleApprovePost = (postId: string) => {
-    const postToApprove = pendingPosts.find((p) => p.id === postId);
-    if (!postToApprove) return;
-
-    const approvedPost: CommunityPost = {
-      ...postToApprove,
-      status: 'approved',
-      createdAt: 'Just now',
-    };
-
-    updatePending(pendingPosts.filter((p) => p.id !== postId));
-    updatePosts([approvedPost, ...posts]);
-
-    const newNotif: CommunityNotification = {
-      id: `notif-${Date.now()}`,
-      type: 'approval',
-      title: 'Post Approved & Published',
-      message: `Your post "${approvedPost.title}" is now live in the community.`,
-      timestamp: 'Just now',
-      read: false,
-      targetPostId: approvedPost.id,
-    };
-    updateNotifications([newNotif, ...notifications]);
-    showToast('Post approved and published');
-  };
-
-  const handleRejectPost = (postId: string, reason?: string) => {
-    updatePending(pendingPosts.filter((p) => p.id !== postId));
-    showToast('Post submission declined');
-  };
-
-  const handleReportPost = (postId: string) => {
-    setReportingPostId(postId);
-  };
-
-  const handleConfirmReport = (reason: string, details: string) => {
-    if (reportingPostId) {
-      const post = posts.find((p) => p.id === reportingPostId);
-      if (post && !reportedPosts.some((r) => r.id === post.id)) {
-        setReportedPosts([...reportedPosts, post]);
-      }
-      setReportingPostId(null);
-      showToast('Thank you. Content flagged for community moderators.');
+  const handleSwitchAccountRole = (nextRole?: 'member' | 'admin') => {
+    const resolved = nextRole || (accountRoleOverride === 'admin' ? 'member' : 'admin');
+    setAccountRoleOverride(resolved);
+    try {
+      localStorage.setItem('fogsly_comm_role_mode', resolved);
+    } catch {
+      // ignore
     }
-  };
-
-  const handleDismissReport = (postId: string) => {
-    setReportedPosts(reportedPosts.filter((p) => p.id !== postId));
-  };
-
-  const handleRemoveReportedContent = (postId: string) => {
-    setReportedPosts(reportedPosts.filter((p) => p.id !== postId));
-    updatePosts(posts.filter((p) => p.id !== postId));
-    showToast('Content removed');
-  };
-
-  const handleToggleConnect = (connectionIdOrUserId: string) => {
-    const updatedConns = connections.map((conn) => {
-      if (conn.id === connectionIdOrUserId || conn.userId === connectionIdOrUserId) {
-        const nextStatus = conn.status === 'connected' ? 'suggested' : 'connected';
-        return { ...conn, status: nextStatus as any };
+    setUserMenuOpen(false);
+    if (resolved === 'admin') {
+      if (adminPendingPosts > 0) {
+        setActiveSection('admin');
+        toast.success(`Switched to Admin Account — ${adminPendingPosts} pending post(s) ready to review.`);
+      } else {
+        setActiveSection('admin');
+        toast.success('Switched to Admin Account.');
       }
-      return conn;
-    });
-    updateConnections(updatedConns);
-    const isConnected = updatedConns.find(
-      (c) => c.id === connectionIdOrUserId || c.userId === connectionIdOrUserId
-    )?.status === 'connected';
-    showToast(isConnected ? 'Connected' : 'Connection removed');
-  };
-
-  const handleMarkAllNotifsRead = () => {
-    updateNotifications(notifications.map((n) => ({ ...n, read: true })));
-    showToast('Notifications marked as read');
-  };
-
-  const handleNotificationClick = (notif: CommunityNotification) => {
-    // Mark clicked notification as read
-    updateNotifications(
-      notifications.map((n) => (n.id === notif.id ? { ...n, read: true } : n))
-    );
-
-    if (notif.targetPostId) {
-      setHighlightedPostId(notif.targetPostId);
-      setTimeout(() => {
-        setHighlightedPostId(null);
-      }, 4000);
-
-      // Reset filter if target post is hidden
-      const target = posts.find((p) => p.id === notif.targetPostId);
-      if (target && activeCategory !== 'all') {
-        setActiveCategory('all');
-      }
-
-      setTimeout(() => {
-        const postEl = document.getElementById(`community-post-${notif.targetPostId}`);
-        if (postEl) {
-          postEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }, 120);
-    }
-  };
-
-  // Simulate an incoming peer action for real-time testing
-  const handleTriggerTestNotification = useCallback(() => {
-    const sampleAuthors = [
-      { name: 'Zainab Tariq', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80' },
-      { name: 'Bilal Khan', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80' },
-      { name: 'Hamza Farooq', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80' },
-    ];
-    const pickedAuthor = sampleAuthors[Math.floor(Math.random() * sampleAuthors.length)];
-    const isLike = Math.random() > 0.5;
-    const target = posts[Math.floor(Math.random() * Math.min(3, posts.length))] || posts[0];
-
-    const notif: CommunityNotification = {
-      id: `notif-test-${Date.now()}`,
-      title: isLike 
-        ? `${pickedAuthor.name} liked your post`
-        : `${pickedAuthor.name} replied to your comment`,
-      message: isLike
-        ? `"${target?.title?.substring(0, 48) || 'Discussion'}..." received an endorsement`
-        : `“Great technical writeup, looking forward to the 2026 cohort launch!”`,
-      timestamp: 'Just now',
-      read: false,
-      type: isLike ? 'like' : 'reply',
-      targetPostId: target?.id,
-      senderName: pickedAuthor.name,
-      senderAvatar: pickedAuthor.avatar,
-    };
-
-    setNotifications((prev) => {
-      const next = [notif, ...prev];
-      saveStoredNotifications(next);
-      return next;
-    });
-    setRealtimeAlert(notif);
-    playNotificationChime();
-    showToast('Live notification simulated');
-  }, [posts, showToast]);
-
-  // Ambient peer engagement simulator (gentle real-time activity while browsing)
-  useEffect(() => {
-    if (posts.length === 0) return;
-
-    const timer = setTimeout(() => {
-      const targetPost = posts[0];
-      const notif: CommunityNotification = {
-        id: `notif-ambient-${Date.now()}`,
-        title: 'Zainab Tariq liked your response',
-        message: `Endorsed your architectural answer in "${targetPost?.title.substring(0, 45)}..."`,
-        timestamp: 'Just now',
-        read: false,
-        type: 'like',
-        targetPostId: targetPost?.id,
-        senderName: 'Zainab Tariq',
-        senderAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80',
-      };
-
-      setNotifications((prev) => {
-        const next = [notif, ...prev];
-        saveStoredNotifications(next);
-        return next;
-      });
-      setRealtimeAlert(notif);
-      playNotificationChime();
-    }, 25000);
-
-    return () => clearTimeout(timer);
-  }, [posts]);
-
-  const handleOpenAuthorProfile = (authorId: string) => {
-    const postWithAuthor = posts.find((p) => p.author.id === authorId);
-    if (postWithAuthor) {
-      setInspectingAuthor(postWithAuthor.author);
     } else {
-      const conn = connections.find((c) => c.userId === authorId);
-      if (conn) {
-        setInspectingAuthor({
-          id: conn.userId,
-          name: conn.name,
-          role: conn.role,
-          avatar: conn.avatar,
-          bio: conn.bio,
-          skills: conn.skills,
-          verified: true,
-        });
+      if (activeSection === 'admin') {
+        setActiveSection('feed');
       }
+      toast.success('Switched to Member Account.');
     }
   };
 
-  // Category counts
-  const categoryCounts = useMemo(() => {
-    return {
-      all: posts.length,
-      exclusive: posts.filter((p) => p.isFogslyExclusive || p.author.id.includes('fogsly')).length,
-      discussions: posts.filter((p) => p.type === 'discussion').length,
-      questions: posts.filter((p) => p.type === 'question').length,
-      polls: posts.filter((p) => p.type === 'poll').length,
-      opportunities: posts.filter((p) => p.type === 'opportunity').length,
-      networking: posts.filter((p) => p.type === 'networking').length,
-    };
-  }, [posts]);
-
-  // Filter & Sort Feed
-  const displayedPosts = useMemo(() => {
-    let list = [...posts];
-
-    // Category filter
-    if (activeCategory !== 'all') {
-      if (activeCategory === 'exclusive') {
-        list = list.filter((p) => p.isFogslyExclusive || p.author.id.includes('fogsly'));
-      }
-      else if (activeCategory === 'discussions') list = list.filter((p) => p.type === 'discussion');
-      else if (activeCategory === 'questions') list = list.filter((p) => p.type === 'question');
-      else if (activeCategory === 'polls') list = list.filter((p) => p.type === 'poll');
-      else if (activeCategory === 'opportunities') list = list.filter((p) => p.type === 'opportunity');
-      else if (activeCategory === 'networking') list = list.filter((p) => p.type === 'networking');
+  const handleCommunityLogout = async () => {
+    setUserMenuOpen(false);
+    setAccountRoleOverride('member');
+    try {
+      localStorage.setItem('fogsly_comm_role_mode', 'member');
+    } catch {
+      // ignore
     }
-
-    // Keyword, Tag, and Author search based on searchMode
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      const cleanTagQuery = q.replace(/^#/, '');
-
-      list = list.filter((p) => {
-        if (searchMode === 'keywords') {
-          return p.title.toLowerCase().includes(q) || p.content.toLowerCase().includes(q);
-        }
-        if (searchMode === 'tags') {
-          return p.tags?.some((t) => t.toLowerCase().includes(cleanTagQuery));
-        }
-        if (searchMode === 'authors') {
-          return (
-            p.author.name.toLowerCase().includes(q) ||
-            p.author.role?.toLowerCase().includes(q) ||
-            p.author.company?.toLowerCase().includes(q)
-          );
-        }
-        // Mode 'all': match any field
-        return (
-          p.title.toLowerCase().includes(q) ||
-          p.content.toLowerCase().includes(q) ||
-          p.author.name.toLowerCase().includes(q) ||
-          p.tags?.some((t) => t.toLowerCase().includes(cleanTagQuery)) ||
-          p.opportunityData?.company?.toLowerCase().includes(q) ||
-          p.opportunityData?.title?.toLowerCase().includes(q)
-        );
-      });
-    }
-
-    // Hashtag chip filter
-    if (selectedTag) {
-      const cleanTag = selectedTag.toLowerCase().replace(/^#/, '');
-      list = list.filter((p) =>
-        p.tags?.some((t) => t.toLowerCase() === cleanTag)
-      );
-    }
-
-    // Sorting
-    if (sortBy === 'top') {
-      list.sort((a, b) => ((b.likesCount - (b.dislikesCount || 0)) - (a.likesCount - (a.dislikesCount || 0))));
-    } else if (sortBy === 'trending') {
-      list.sort(
-        (a, b) =>
-          ((b.viewsCount || 0) * 0.1 + b.commentsCount * 4 + b.likesCount * 2 - (b.dislikesCount || 0)) -
-          ((a.viewsCount || 0) * 0.1 + a.commentsCount * 4 + a.likesCount * 2 - (a.dislikesCount || 0))
-      );
-    } else if (sortBy === 'discussed') {
-      list.sort((a, b) => b.commentsCount - a.commentsCount);
+    if (currentUser && onLogout) {
+      await onLogout();
     } else {
-      // Latest: pinned & exclusive first, then chronological
-      list.sort((a, b) => {
-        const aScore = (a.isPinned ? 10 : 0) + (a.isFogslyExclusive ? 5 : 0);
-        const bScore = (b.isPinned ? 10 : 0) + (b.isFogslyExclusive ? 5 : 0);
-        if (aScore !== bScore) return bScore - aScore;
-        return 0;
-      });
+      setIsPreviewMode(true);
+      setActiveSection('feed');
+      toast.success('Signed out of current Community session.');
     }
+  };
 
-    return list;
-  }, [posts, activeCategory, selectedTag, searchQuery, searchMode, sortBy]);
+  const handleSubmitVerificationRequest = (payload: {
+    planId: 'blue-tick' | 'creator-pro' | 'verified-provider';
+    planName: string;
+    billingCycle: 'monthly' | 'annual';
+    paymentReference: string;
+    organizationOrHandle: string;
+  }) => {
+    const now = new Date().toISOString();
+    const nextState: VerifiedMembershipState = {
+      active: isPreviewMode || isAdmin,
+      planId: payload.planId,
+      planName: payload.planName,
+      billingCycle: payload.billingCycle,
+      status: isPreviewMode || isAdmin ? 'active' : 'pending_review',
+      paymentReference: payload.paymentReference,
+      requestedAt: now,
+      activatedAt: isPreviewMode || isAdmin ? now : undefined,
+    };
+    setVerifiedMembership(nextState);
+    try {
+      localStorage.setItem('fogsly_comm_verified_plan', JSON.stringify(nextState));
+    } catch {
+      // ignore
+    }
+    toast.success(
+      nextState.active
+        ? `${payload.planName} Blue Tick activated!`
+        : `${payload.planName} verification submitted for billing review.`
+    );
+  };
 
-  // Partition posts for prioritized layout
-  const { officialPosts, communityPosts } = useMemo(() => {
-    const official = displayedPosts.filter(
-      (p) => p.isFogslyExclusive || p.author.id.includes('fogsly')
-    );
-    const community = displayedPosts.filter(
-      (p) => !p.isFogslyExclusive && !p.author.id.includes('fogsly')
-    );
-    return { officialPosts: official, communityPosts: community };
-  }, [displayedPosts]);
+  const topPromos = activePromotions.filter((p) => p.placement === 'community_top' || p.placement === 'feed_highlight');
+
+  const headerAvatarInitial =
+    isLocalPreviewIdentity ? (isAdmin ? 'F' : 'Y') : (currentAuthorObj.name || 'Y').charAt(0).toUpperCase();
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#070B14] text-slate-900 dark:text-slate-100 font-sans antialiased transition-colors relative">
-      {/* Real-time Floating Notification Alert Banner */}
-      <RealtimeNotificationBanner
-        notification={realtimeAlert}
-        onDismiss={() => setRealtimeAlert(null)}
-        onView={(targetPostId) => {
-          if (targetPostId) {
-            handleNotificationClick({
-              id: 'temp',
-              title: '',
-              message: '',
-              timestamp: '',
-              read: true,
-              type: 'comment',
-              targetPostId,
-            });
-          }
-        }}
-      />
+    <div className="min-h-screen bg-[#F5F7FB] dark:bg-[#070B14] pb-20 lg:pb-12 transition-colors">
+      {/* Main 3-Column Responsive Workspace */}
+      <div className="max-w-[1360px] mx-auto px-3 sm:px-6 pt-3 sm:pt-4 space-y-4">
+        {/* Integrated Community Search & Workspace Controls Bar */}
+        <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl px-3 sm:px-4 py-2.5 shadow-[0_1px_2px_rgba(8,20,64,0.03)]">
+          <div className="flex items-center justify-between gap-1.5 sm:gap-2.5">
+            {/* Left: Back arrow + Mobile drawer trigger + Community Search */}
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0">
+              <button
+                type="button"
+                onClick={() => navigate('home')}
+                aria-label="Back to landing page"
+                title="Back to landing page"
+                className="p-2 rounded-xl text-[#081440] dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+              >
+                <ArrowLeft className="w-[18px] h-[18px]" />
+              </button>
 
-      {/* Minimalist Top Header Bar */}
-      <CommunityHeader
-        activeCategory={activeCategory}
-        onSelectCategory={setActiveCategory}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        sortBy={sortBy}
-        onSortChange={setSortBy}
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        onCreatePostClick={() => setIsCreateModalOpen(true)}
-        pendingCount={pendingPosts.length}
-        onOpenModeration={() => setIsAdminModalOpen(true)}
-        isAdmin={true}
-        notifications={notifications}
-        onMarkAllNotificationsRead={handleMarkAllNotifsRead}
-        onNotificationClick={handleNotificationClick}
-        onTriggerTestNotification={handleTriggerTestNotification}
-        categoryCounts={categoryCounts}
-      />
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open Community menu"
+                className="lg:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
 
-      {/* Main 2-Column Layout */}
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-        <div className="flex flex-col lg:flex-row gap-8 items-start">
-          {/* Main Feed Column */}
-          <section className="flex-1 min-w-0 space-y-5">
-            {/* Dedicated Global Discovery Search Bar */}
-            <CommunityGlobalSearchBar
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-              searchMode={searchMode}
-              onSearchModeChange={setSearchMode}
-              selectedTag={selectedTag}
-              onTagSelect={setSelectedTag}
-              totalMatchesCount={displayedPosts.length}
-              totalPostsCount={posts.length}
-            />
-
-            {/* Elevated Quick Composer Prompt */}
-            <div className="bg-white dark:bg-[#0E131F] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-xs space-y-3.5">
-              <div className="flex items-center gap-3">
-                <img
-                  src={
-                    currentUser?.photoURL ||
-                    currentUser?.avatar ||
-                    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'
-                  }
-                  alt="You"
-                  className="w-10 h-10 rounded-full object-cover ring-1 ring-slate-200 dark:ring-slate-700 shrink-0"
-                />
-                <button
-                  onClick={() => setIsCreateModalOpen(true)}
-                  className="flex-1 text-left px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-[#070A10] hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-500 dark:text-slate-400 text-xs sm:text-sm font-normal border border-slate-200/80 dark:border-slate-800/80 transition-colors cursor-pointer truncate"
-                >
-                  Start an architectural thread, ask a technical question, or pitch an escrow opportunity...
-                </button>
-              </div>
-
-              {/* Quick Topic Triggers */}
-              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 flex-wrap gap-2">
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  <button
-                    onClick={() => setActiveCategory('exclusive')}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50/80 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 font-semibold transition-colors cursor-pointer border border-blue-200/80 dark:border-blue-800/60"
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5 text-blue-500" />
-                    <span>Fogsly Official</span>
-                  </button>
-                  <button
-                    onClick={() => setIsCreateModalOpen(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold transition-colors cursor-pointer"
-                  >
-                    <HelpCircle className="w-3.5 h-3.5 text-[#489fff]" />
-                    <span>Ask Question</span>
-                  </button>
-                  <button
-                    onClick={() => setIsCreateModalOpen(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold transition-colors cursor-pointer"
-                  >
-                    <BarChart2 className="w-3.5 h-3.5 text-purple-500" />
-                    <span>Run Poll</span>
-                  </button>
-                  <button
-                    onClick={() => setIsCreateModalOpen(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold transition-colors cursor-pointer"
-                  >
-                    <Briefcase className="w-3.5 h-3.5 text-emerald-500" />
-                    <span>Gig / Opportunity</span>
-                  </button>
-                  <button
-                    onClick={() => setIsCreateModalOpen(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold transition-colors cursor-pointer"
-                  >
-                    <Users className="w-3.5 h-3.5 text-[#489fff]" />
-                    <span>Collaborate</span>
-                  </button>
-                </div>
-
-                <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-blue-600 dark:text-blue-400 font-medium">
-                  <ShieldCheck className="w-3.5 h-3.5 text-blue-500" />
-                  <span>Peer-reviewed answers earn verified badges & reputation</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Stream Mode Segmented Switcher */}
-            <div className="flex items-center justify-between gap-2 p-1 rounded-xl bg-slate-100/90 dark:bg-[#0D1527] border border-slate-200/70 dark:border-slate-800">
-              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-                <button
-                  onClick={() => {
-                    setActiveCategory('all');
-                    setSelectedTag('');
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                    activeCategory === 'all'
-                      ? 'bg-white dark:bg-[#131F37] text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <span>All Discussions</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-slate-200/60 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300">
-                    {posts.length}
-                  </span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setActiveCategory('exclusive');
-                    setSelectedTag('');
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                    activeCategory === 'exclusive'
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'text-blue-600 dark:text-sky-400 hover:bg-blue-50/60 dark:hover:bg-blue-950/30'
-                  }`}
-                >
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>FOGSLY Official</span>
-                  <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                    activeCategory === 'exclusive'
-                      ? 'bg-white/20 text-white font-bold'
-                      : 'bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300'
-                  }`}>
-                    {categoryCounts.exclusive || 0}
-                  </span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setActiveCategory('discussions');
-                    setSelectedTag('');
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                    activeCategory === 'discussions'
-                      ? 'bg-white dark:bg-[#131F37] text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  <span>Community Peer Threads</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-slate-200/60 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300">
-                    {categoryCounts.discussions || 0}
-                  </span>
-                </button>
-              </div>
-
-              <div className="hidden sm:flex items-center text-[11px] text-slate-400 px-2 shrink-0">
-                <span>{displayedPosts.length} updates</span>
-              </div>
-            </div>
-
-            {/* Active Filter Pill (if searching or tag clicked) */}
-            {(selectedTag || searchQuery) && (
-              <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-slate-500">Filter:</span>
-                  {selectedTag && <span className="font-mono font-medium">#{selectedTag}</span>}
-                  {searchQuery && <span>"{searchQuery}"</span>}
-                </div>
-                <button
-                  onClick={() => {
-                    setSelectedTag('');
-                    setSearchQuery('');
-                  }}
-                  className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white font-medium cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  <span>Clear</span>
-                </button>
-              </div>
-            )}
-
-            {/* Post Feed List & Skeletons */}
-            {isLoading ? (
-              <div className="space-y-4">
-                {[1, 2, 3].map((n) => (
-                  <CommunityPostSkeleton key={n} />
-                ))}
-              </div>
-            ) : displayedPosts.length === 0 ? (
-              <div className="bg-white dark:bg-[#0E131F] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-12 text-center shadow-xs space-y-3">
-                <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 mx-auto flex items-center justify-center">
-                  <MessageSquare className="w-5 h-5" />
-                </div>
-                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  No discussions found
-                </h4>
-                <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  Try clearing your search query or hashtag filter, or start a new thread for the community.
-                </p>
-                <div className="pt-2">
-                  <button
-                    onClick={() => {
-                      setSelectedTag('');
-                      setSearchQuery('');
-                      setActiveCategory('all');
+              <div ref={headerSearchRef} className="hidden md:block relative flex-1 max-w-[520px]">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onFocus={() => setSearchFocused(true)}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      if (activeSection !== 'feed') setActiveSection('feed');
                     }}
-                    className="px-4 py-2 rounded-xl bg-[#081440] dark:bg-white text-white dark:text-[#081440] hover:bg-[#0d1d57] dark:hover:bg-slate-100 text-xs font-semibold cursor-pointer transition-colors"
-                  >
-                    Reset Filters
-                  </button>
+                    placeholder='Search the community (e.g. "portfolio", "freelancing", "career")'
+                    className="w-full pl-10 pr-8 py-2 text-[13px] rounded-full bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Clear search"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
-              </div>
-            ) : activeCategory === 'all' && !searchQuery.trim() && !selectedTag ? (
-              /* Prioritized 2-Section Feed Layout */
-              <div className="space-y-6">
-                {/* 1. Featured FOGSLY Official Section */}
-                {officialPosts.length > 0 && (
-                  <div className="space-y-3.5">
-                    <div className="flex items-center justify-between px-1 py-1.5 border-b border-blue-500/25 dark:border-blue-400/20">
-                      <div className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded-md bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center text-[10px] font-black shadow-xs">
-                          F
-                        </span>
-                        <h2 className="text-xs sm:text-sm font-bold tracking-tight text-slate-900 dark:text-white uppercase flex items-center gap-2">
-                          <span>FOGSLY Official Ecosystem Publications</span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-500/10 text-blue-600 dark:text-sky-400 border border-blue-500/20">
-                            {officialPosts.length} Priority Bulletins
-                          </span>
-                        </h2>
-                      </div>
-                      <button
-                        onClick={() => setActiveCategory('exclusive')}
-                        className="text-xs text-blue-600 dark:text-sky-400 font-semibold hover:underline flex items-center gap-1 cursor-pointer"
-                      >
-                        <span>View All Official</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
 
-                    <div className="space-y-4">
-                      {officialPosts.map((post) => (
-                        <PostCard
-                          key={post.id}
-                          post={post}
-                          viewMode={viewMode}
-                          onLikePost={handleLikePost}
-                          onDislikePost={handleDislikePost}
-                          onIncrementView={handleIncrementView}
-                          onSavePost={handleSavePost}
-                          onVotePoll={handleVotePoll}
-                          onAddComment={handleAddComment}
-                          onAddReply={handleAddReply}
-                          onLikeComment={handleLikeComment}
-                          onDislikeComment={handleDislikeComment}
-                          onLikeReply={handleLikeReply}
-                          onDislikeReply={handleDislikeReply}
-                          onReportPost={handleReportPost}
-                          onReportComment={(postId, commentId) => {
-                            setReportingPostId(postId);
-                            setReportingCommentId({ postId, commentId });
-                          }}
-                          onOpenOpportunity={(p) => setInspectingOpportunityPost(p)}
-                          onOpenEvent={(p) => setInspectingEventPost(p)}
-                          onOpenUserProfile={handleOpenAuthorProfile}
-                          onConnectWithAuthor={handleToggleConnect}
-                          onTagClick={(tag) => setSelectedTag(tag)}
-                        />
-                      ))}
-                    </div>
+                {searchFocused && headerSearchAutocomplete && (
+                  <div className="absolute left-0 right-0 mt-1.5 bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-700 rounded-xl shadow-xl overflow-hidden z-40">
+                    {headerSearchAutocomplete.matchedPosts.length === 0 &&
+                    headerSearchAutocomplete.matchedJobs.length === 0 &&
+                    headerSearchAutocomplete.matchedEvents.length === 0 &&
+                    headerSearchAutocomplete.matchedMembers.length === 0 &&
+                    headerSearchAutocomplete.matchedCategories.length === 0 ? (
+                      <div className="p-3.5 text-xs text-slate-500 dark:text-slate-400">
+                        No direct matches for &ldquo;{searchQuery}&rdquo;. Browse feed results below.
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-[#E5EAF2] dark:divide-slate-800 max-h-80 overflow-y-auto no-scrollbar">
+                        {headerSearchAutocomplete.matchedPosts.length > 0 && (
+                          <div className="p-2">
+                            <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                              Discussions
+                            </div>
+                            {headerSearchAutocomplete.matchedPosts.map((post) => (
+                              <button
+                                key={post.id}
+                                type="button"
+                                onClick={() => {
+                                  openPostInFeed(post.id);
+                                  setSearchFocused(false);
+                                }}
+                                className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                              >
+                                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 line-clamp-1">
+                                  {post.title || post.content}
+                                </div>
+                                <div className="text-[11px] text-slate-500">
+                                  {post.author.name} · {post.category}
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {headerSearchAutocomplete.matchedJobs.length > 0 && (
+                          <div className="p-2">
+                            <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                              Fog Jobs
+                            </div>
+                            {headerSearchAutocomplete.matchedJobs.map((job) => (
+                              <button
+                                key={job.id}
+                                type="button"
+                                onClick={() => {
+                                  setSearchFocused(false);
+                                  navigate('fog-jobs');
+                                }}
+                                className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                              >
+                                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 line-clamp-1">
+                                  {job.title}
+                                </div>
+                                <div className="text-[11px] text-slate-500">
+                                  {job.companyName} · {job.jobType}
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {headerSearchAutocomplete.matchedEvents.length > 0 && (
+                          <div className="p-2">
+                            <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                              Upcoming Events
+                            </div>
+                            {headerSearchAutocomplete.matchedEvents.map((ev) => (
+                              <button
+                                key={ev.id}
+                                type="button"
+                                onClick={() => {
+                                  setSearchFocused(false);
+                                  navigate('events');
+                                }}
+                                className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                              >
+                                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 line-clamp-1">
+                                  {ev.title}
+                                </div>
+                                <div className="text-[11px] text-slate-500">
+                                  {ev.date || ev.startDate} · {ev.type}
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {headerSearchAutocomplete.matchedMembers.length > 0 && (
+                          <div className="p-2">
+                            <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                              Members
+                            </div>
+                            {headerSearchAutocomplete.matchedMembers.map((member) => (
+                              <button
+                                key={member.id}
+                                type="button"
+                                onClick={() => {
+                                  setProfileModalMember(member);
+                                  setSearchFocused(false);
+                                }}
+                                className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/70 text-left"
+                              >
+                                <img
+                                  src={member.avatar}
+                                  alt={member.name}
+                                  referrerPolicy="no-referrer"
+                                  className="w-6 h-6 rounded-full object-cover shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                                    {member.name}
+                                  </div>
+                                  <div className="text-[11px] text-slate-500 truncate">@{member.username}</div>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {headerSearchAutocomplete.matchedCategories.length > 0 && (
+                          <div className="p-2">
+                            <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                              Topics
+                            </div>
+                            <div className="flex flex-wrap gap-1.5 px-2 py-1">
+                              {headerSearchAutocomplete.matchedCategories.map((cat) => (
+                                <button
+                                  key={cat.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedCategory(cat.name);
+                                    setActiveSection('feed');
+                                    setSearchFocused(false);
+                                  }}
+                                  className="text-xs px-2 py-1 rounded-md bg-[#EBF3FF] dark:bg-slate-800 text-[#081440] dark:text-[#489FFF] font-medium"
+                                >
+                                  {cat.name}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
+              </div>
 
-                {/* 2. Community Peer Discussions Section */}
-                <div className="pt-2 space-y-3.5">
-                  <div className="flex items-center justify-between px-1 py-1.5 border-b border-slate-200/80 dark:border-slate-800/80">
-                    <div className="flex items-center gap-2">
-                      <MessageSquare className="w-4 h-4 text-slate-500" />
-                      <h2 className="text-xs sm:text-sm font-bold tracking-tight text-slate-900 dark:text-white uppercase flex items-center gap-2">
-                        <span>Community Peer Discussions</span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
-                          {communityPosts.length} Threads
+              <span className="md:hidden text-xs font-bold text-[#081440] dark:text-white">
+                FOGSLY Community
+              </span>
+            </div>
+
+            {/* Right Community Controls */}
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen((v) => !v)}
+                aria-label="Search community"
+                className="md:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !isPreviewMode;
+                  setIsPreviewMode(next);
+                  toast.success(
+                    next
+                      ? 'Switched to Local preview demonstration feed.'
+                      : 'Switched to Live Cloud Firestore feed.'
+                  );
+                }}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EFF6FF] dark:bg-[#13223F] border border-[#DBEAFE] dark:border-[#1E3A5F] text-[12px] font-medium text-[#1D4ED8] dark:text-[#489FFF] hover:bg-[#DBEAFE]/70 transition-colors whitespace-nowrap"
+              >
+                <Monitor className="w-3.5 h-3.5" />
+                <span>{isPreviewMode ? 'Local preview' : 'Live cloud'}</span>
+              </button>
+
+              <div ref={notifRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((v) => !v)}
+                  aria-label="Community Notifications"
+                  className="relative p-2 rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                >
+                  <Bell className="w-[18px] h-[18px]" />
+                  {(unreadNotifCount > 0 || (isAdmin && adminPendingPosts > 0)) && (
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#2563EB] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                      {unreadNotifCount + (isAdmin ? adminPendingPosts : 0)}
+                    </span>
+                  )}
+                </button>
+                <NotificationDropdown
+                  isOpen={notifOpen}
+                  onClose={() => setNotifOpen(false)}
+                  notifications={myNotifications}
+                  onMarkRead={(id) => {
+                    setNotifications((prev) => {
+                      const next = prev.map((n) => {
+                        if (n.id !== id) return n;
+                        const up = { ...n, read: true };
+                        if (canPersistCloud) void saveCommunityDocument(COLLECTIONS.NOTIFICATIONS, up);
+                        return up;
+                      });
+                      cacheCollectionLocally('notifications', next);
+                      return next;
+                    });
+                  }}
+                  onMarkAllRead={() => {
+                    setNotifications((prev) => {
+                      const next = prev.map((n) => {
+                        if (n.recipientId !== currentUserId || n.read) return n;
+                        const up = { ...n, read: true };
+                        if (canPersistCloud) void saveCommunityDocument(COLLECTIONS.NOTIFICATIONS, up);
+                        return up;
+                      });
+                      cacheCollectionLocally('notifications', next);
+                      return next;
+                    });
+                  }}
+                  onSelectNotification={(n) => {
+                    if (n.targetPostId) openPostInFeed(n.targetPostId);
+                    else if (n.targetConversationId) {
+                      setActiveConversationId(n.targetConversationId);
+                      setActiveSection('messages');
+                    } else if (n.type === 'connection_request' || n.type === 'connection_accepted') {
+                      setActiveSection('connections');
+                    } else if (n.type === 'promotion_update') {
+                      setActiveSection('verification');
+                    } else if (n.targetUserId) {
+                      const m = members.find((x) => x.id === n.targetUserId);
+                      if (m) setProfileModalMember(m);
+                    }
+                  }}
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setActiveSection('messages')}
+                aria-label="Community Messages"
+                className="relative p-2 rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                <Mail className="w-[18px] h-[18px]" />
+                {unreadMessagesCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#2563EB] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                    {unreadMessagesCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSwitchAccountRole()}
+                title="Quick switch between Member and Admin account"
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F5F9] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[12px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors whitespace-nowrap"
+              >
+                {isAdmin ? (
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" />
+                ) : (
+                  <Users className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+                )}
+                <span>{isAdmin ? 'Admin account' : 'Member account'}</span>
+                {isAdmin && adminPendingPosts > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-bold tabular-nums">
+                    {adminPendingPosts}
+                  </span>
+                )}
+              </button>
+
+              {/* 3-Lines Menu Icon Dropdown (Replaced circular profile avatar next to notification icon) */}
+              <div ref={userMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setUserMenuOpen((v) => !v)}
+                  aria-label="Open account navigation menu"
+                  className="p-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#081440] dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                >
+                  <Menu className="w-[18px] h-[18px]" />
+                </button>
+
+                {userMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-700 rounded-2xl shadow-xl py-1.5 z-40 text-xs">
+                    <div className="px-3.5 py-2.5 border-b border-[#E5EAF2] dark:border-slate-800">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[#081440] dark:text-white truncate flex items-center gap-1">
+                          <span className="truncate">{currentAuthorObj.name}</span>
+                          {currentAuthorObj.verified && (
+                            <BadgeCheck className="w-3.5 h-3.5 text-[#489FFF] shrink-0" />
+                          )}
                         </span>
-                      </h2>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            isAdmin
+                              ? 'bg-[#EBF3FF] text-[#2563EB] dark:bg-[#489FFF]/20 dark:text-[#489FFF]'
+                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          {isAdmin ? 'Admin' : 'Member'}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                        {currentUser?.email && !isLocalPreviewIdentity
+                          ? currentUser.email
+                          : `@${currentAuthorObj.username} · ${currentAuthorObj.headline}`}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveSection('settings');
+                        setUserMenuOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      <User className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" />
+                      <span>Profile</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveSection('messages');
+                        setUserMenuOpen(false);
+                      }}
+                      className="w-full flex items-center justify-between px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Mail className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" />
+                        <span>Messages</span>
+                      </span>
+                      {unreadMessagesCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#2563EB] text-white text-[10px] font-bold tabular-nums">
+                          {unreadMessagesCount}
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMyPostsInitialTab('all');
+                        setActiveSection('my-posts');
+                        setUserMenuOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" />
+                      <span>My Posts & Drafts</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveSection('bookmarks');
+                        setUserMenuOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      <Tag className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" />
+                      <span>Saved Posts</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveSection('settings');
+                        setUserMenuOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      <Settings className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" />
+                      <span>Settings</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveSection('verification');
+                        setUserMenuOpen(false);
+                      }}
+                      className="w-full flex items-center justify-between px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <BadgeCheck className="w-3.5 h-3.5 text-[#489FFF]" />
+                        <span>FOGSLY Verified (Blue Tick)</span>
+                      </span>
+                      {verifiedMembership.active && (
+                        <span className="text-[10px] font-bold text-[#2563EB] dark:text-[#489FFF]">Active</span>
+                      )}
+                    </button>
+
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveSection('admin');
+                          setUserMenuOpen(false);
+                        }}
+                        className="w-full flex items-center justify-between px-3.5 py-2 text-[#2563EB] dark:text-[#489FFF] font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          <span>Admin Console</span>
+                        </span>
+                        {adminPendingPosts + adminOpenReports > 0 && (
+                          <span className="px-1.5 py-0.5 rounded bg-rose-500 text-white text-[10px] font-bold tabular-nums">
+                            {adminPendingPosts + adminOpenReports}
+                          </span>
+                        )}
+                      </button>
+                    )}
+
+                    <div className="my-1 border-t border-[#E5EAF2] dark:border-slate-800" />
+                    <div className="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Switch Account
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchAccountRole('member')}
+                      className={`w-full flex items-center justify-between px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 ${
+                        !isAdmin
+                          ? 'text-[#2563EB] dark:text-[#489FFF] font-semibold'
+                          : 'text-slate-700 dark:text-slate-200'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <ArrowLeftRight className="w-3.5 h-3.5" />
+                        <span>Member Account</span>
+                      </span>
+                      {!isAdmin && <span className="text-[10px] font-bold">Current</span>}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchAccountRole('admin')}
+                      className={`w-full flex items-center justify-between px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 ${
+                        isAdmin
+                          ? 'text-[#2563EB] dark:text-[#489FFF] font-semibold'
+                          : 'text-slate-700 dark:text-slate-200'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>Admin Account</span>
+                      </span>
+                      {isAdmin ? (
+                        <span className="text-[10px] font-bold">Current</span>
+                      ) : adminPendingPosts > 0 ? (
+                        <span className="px-1.5 py-0.5 rounded bg-rose-500 text-white text-[10px] font-bold tabular-nums">
+                          {adminPendingPosts} pending
+                        </span>
+                      ) : null}
+                    </button>
+
+                    {currentUser ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsPreviewMode((v) => !v);
+                          setUserMenuOpen(false);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3.5 py-2 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        <Monitor className="w-3.5 h-3.5" />{' '}
+                        {isPreviewMode ? 'Switch to Live Cloud' : 'Switch to Local Preview'}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          setSignInModalOpen(true);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[#081440] dark:text-[#489FFF] font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        <LogIn className="w-3.5 h-3.5" /> Sign in with FOGSLY
+                      </button>
+                    )}
+
+                    <div className="my-1 border-t border-[#E5EAF2] dark:border-slate-800" />
+                    <div className="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      FOGSLY Ecosystem
                     </div>
                     <button
-                      onClick={() => setIsCreateModalOpen(true)}
-                      className="text-xs text-blue-600 dark:text-sky-400 font-semibold hover:underline flex items-center gap-1 cursor-pointer"
+                      type="button"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        navigate('home');
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                     >
-                      <span>+ Start Discussion</span>
+                      <Home className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" />
+                      <span>Back to Landing Page</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        navigate('fog-jobs');
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      <Briefcase className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" />
+                      <span>Fog Jobs</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        navigate('events');
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      <Calendar className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" />
+                      <span>Events</span>
+                    </button>
+
+                    <div className="my-1 border-t border-[#E5EAF2] dark:border-slate-800" />
+                    <button
+                      type="button"
+                      onClick={() => void handleCommunityLogout()}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2 text-rose-600 dark:text-rose-400 font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Log Out</span>
                     </button>
                   </div>
-
-                  <div className="space-y-4">
-                    {communityPosts.map((post) => (
-                      <PostCard
-                        key={post.id}
-                        post={post}
-                        viewMode={viewMode}
-                        onLikePost={handleLikePost}
-                        onDislikePost={handleDislikePost}
-                        onIncrementView={handleIncrementView}
-                        onSavePost={handleSavePost}
-                        onVotePoll={handleVotePoll}
-                        onAddComment={handleAddComment}
-                        onAddReply={handleAddReply}
-                        onLikeComment={handleLikeComment}
-                        onDislikeComment={handleDislikeComment}
-                        onLikeReply={handleLikeReply}
-                        onDislikeReply={handleDislikeReply}
-                        onReportPost={handleReportPost}
-                        onReportComment={(postId, commentId) => {
-                          setReportingPostId(postId);
-                          setReportingCommentId({ postId, commentId });
-                        }}
-                        onOpenOpportunity={(p) => setInspectingOpportunityPost(p)}
-                        onOpenEvent={(p) => setInspectingEventPost(p)}
-                        onOpenUserProfile={handleOpenAuthorProfile}
-                        onConnectWithAuthor={handleToggleConnect}
-                        onTagClick={(tag) => setSelectedTag(tag)}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* Subtle End of Feed mark */}
-                <div className="py-6 text-center text-xs text-slate-400">
-                  <span>Showing all {displayedPosts.length} discussions</span>
-                </div>
+                )}
               </div>
-            ) : (
-              /* Filtered / Category / Tag Stream */
+            </div>
+          </div>
+
+          {/* Mobile Expandable Search */}
+          {mobileSearchOpen && (
+            <div className="md:hidden mt-2.5 pt-2.5 border-t border-[#E5EAF2] dark:border-slate-800">
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setActiveSection('feed');
+                  }}
+                  placeholder='Search the community (e.g. "portfolio", "freelancing", "career")'
+                  className="w-full pl-9 pr-8 py-2 text-xs rounded-full bg-[#F7F9FC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* LEFT SIDEBAR (Desktop) */}
+          <div className="hidden lg:block lg:col-span-3 xl:col-span-3 sticky top-4">
+            <CommunitySidebarLeft
+              currentAuthor={currentAuthorObj}
+              isSignedIn={Boolean(currentUser)}
+              isPreviewMode={isPreviewMode}
+              activeSection={activeSection}
+              activeFeedTab={activeFeedTab}
+              selectedCategory={selectedCategory}
+              categories={categoriesWithCounts}
+              isAdmin={isAdmin}
+              isVerified={verifiedMembership.active}
+              activeMyPostsTab={myPostsInitialTab}
+              activeFeedTypeFilter={feedTypeFilter}
+              counts={sidebarCounts}
+              onSelectFeedTab={(tab) => {
+                setActiveSection('feed');
+                setActiveFeedTab(tab);
+                setVisibleCount(PAGE_SIZE);
+              }}
+              onSelectSection={(sec) => {
+                if (
+                  sec !== 'feed' &&
+                  sec !== 'top-people' &&
+                  sec !== 'bookmarks' &&
+                  sec !== 'verification' &&
+                  !isPreviewMode &&
+                  !requireAuth('access this section')
+                ) {
+                  return;
+                }
+                if (sec === 'my-posts') {
+                  setMyPostsInitialTab('all');
+                }
+                setActiveSection(sec);
+              }}
+              onSelectMyPostsTab={(tab) => {
+                setMyPostsInitialTab(tab);
+                setActiveSection('my-posts');
+              }}
+              onSelectFeedType={(type) => {
+                setFeedTypeFilter(type);
+                setActiveSection('feed');
+                setVisibleCount(PAGE_SIZE);
+              }}
+              onSelectCategory={(cat) => {
+                setActiveSection('feed');
+                setSelectedCategory(cat);
+                setVisibleCount(PAGE_SIZE);
+              }}
+              onOpenComposer={() => openComposerWithOptions()}
+              onRequestCustomCategory={() => openComposerWithOptions()}
+              onOpenNotifications={() => setNotifOpen((v) => !v)}
+              onOpenSignIn={() => setSignInModalOpen(true)}
+            />
+          </div>
+
+          {/* CENTER COLUMN */}
+          <main
+            className={
+              activeSection === 'admin' ||
+              activeSection === 'messages' ||
+              activeSection === 'create-post' ||
+              activeSection === 'verification'
+                ? 'lg:col-span-9 xl:col-span-9'
+                : 'lg:col-span-9 xl:col-span-6'
+            }
+          >
+            {/* DEDICATED FULL-PAGE POST COMPOSER */}
+            {activeSection === 'create-post' && (
+              <CreatePostPage
+                onBack={handleCloseComposerPage}
+                currentAuthor={currentAuthorObj}
+                editingPost={editingPost}
+                initialPostType={composerInitialType}
+                autoOpenPhotoPicker={composerAutoPhoto}
+                initialPickerMode={composerInitialPicker}
+                initialAttachments={composerInitialAttachments}
+                initialTitle={composerInitialTitle}
+                categories={categoriesWithCounts}
+                members={members}
+                liveJobs={liveJobs}
+                liveEvents={liveEvents}
+                currentUserId={currentUserId || 'guest'}
+                isAdmin={isAdmin}
+                onSubmitPost={handleCreateOrEditPost}
+                onSuggestCategory={handleSuggestCustomCategory}
+              />
+            )}
+            {/* FEED VIEW */}
+            {activeSection === 'feed' && (
               <div className="space-y-4">
-                {activeCategory === 'exclusive' && (
-                  <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/60 text-xs mb-2">
-                    <div className="flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-sky-400" />
-                      <span className="font-bold text-blue-900 dark:text-blue-100 uppercase tracking-tight">
-                        FOGSLY Official Verified Publications ({displayedPosts.length})
+                {/* Community Hero Banner Card */}
+                <motion.section
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25 }}
+                  className="relative overflow-hidden bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(8,20,64,0.03)]"
+                >
+                  <div>
+                    <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#2563EB] dark:text-[#489FFF]">
+                      FOGSLY COMMUNITY
+                    </div>
+                    <h1 className="mt-1 text-2xl sm:text-[27px] font-extrabold tracking-tight text-[#081440] dark:text-white leading-[1.15] font-['Plus_Jakarta_Sans']">
+                      Discover. Discuss. Connect. Grow.
+                    </h1>
+                    <p className="mt-2 text-xs sm:text-[13.5px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                      A professional space for sharing knowledge, meeting people and finding opportunities across FOGSLY.
+                    </p>
+                  </div>
+                </motion.section>
+
+                {/* Admin Pending Moderation Alert */}
+                {isAdmin && adminPendingPosts > 0 && (
+                  <div className="bg-[#EFF6FF] dark:bg-[#0D1A33] border border-[#93C5FD] dark:border-[#1E3A5F] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 text-xs text-[#081440] dark:text-white">
+                      <ShieldCheck className="w-4 h-4 text-[#2563EB] dark:text-[#489FFF] shrink-0" />
+                      <span>
+                        <strong>{adminPendingPosts} member post{adminPendingPosts === 1 ? '' : 's'}</strong> waiting for your approval before going live.
                       </span>
                     </div>
                     <button
-                      onClick={() => setActiveCategory('all')}
-                      className="text-xs text-blue-600 dark:text-sky-400 font-semibold hover:underline cursor-pointer"
+                      type="button"
+                      onClick={() => setActiveSection('admin')}
+                      className="px-3.5 py-1.5 rounded-xl bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-xs font-semibold"
                     >
-                      Show All Feed
+                      Review & Accept
                     </button>
                   </div>
                 )}
 
-                {displayedPosts.map((post) => (
-                  <PostCard
-                    key={post.id}
-                    post={post}
-                    viewMode={viewMode}
-                    onLikePost={handleLikePost}
-                    onDislikePost={handleDislikePost}
-                    onIncrementView={handleIncrementView}
-                    onSavePost={handleSavePost}
-                    onVotePoll={handleVotePoll}
-                    onAddComment={handleAddComment}
-                    onAddReply={handleAddReply}
-                    onLikeComment={handleLikeComment}
-                    onDislikeComment={handleDislikeComment}
-                    onLikeReply={handleLikeReply}
-                    onDislikeReply={handleDislikeReply}
-                    onReportPost={handleReportPost}
-                    onReportComment={(postId, commentId) => {
-                      setReportingPostId(postId);
-                      setReportingCommentId({ postId, commentId });
-                    }}
-                    onOpenOpportunity={(p) => setInspectingOpportunityPost(p)}
-                    onOpenEvent={(p) => setInspectingEventPost(p)}
-                    onOpenUserProfile={handleOpenAuthorProfile}
-                    onConnectWithAuthor={handleToggleConnect}
-                    onTagClick={(tag) => setSelectedTag(tag)}
-                  />
-                ))}
+                {/* Inline Quick Composer Card */}
+                <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-4 shadow-[0_1px_2px_rgba(8,20,64,0.03)]">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {currentUser && !isPreviewMode && currentAuthorObj.avatar && !currentAuthorObj.avatar.includes('dicebear') ? (
+                      <img
+                        src={currentAuthorObj.avatar}
+                        alt={currentAuthorObj.name}
+                        referrerPolicy="no-referrer"
+                        className="w-9 h-9 rounded-full object-cover shrink-0 border border-[#E5EAF2] dark:border-slate-700"
+                      />
+                    ) : (
+                      <div className="w-9 h-9 rounded-full bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] font-bold text-sm flex items-center justify-center shrink-0">
+                        {headerAvatarInitial}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => openComposerWithOptions({ type: 'discussion' })}
+                      className="flex-1 min-w-0 text-left px-4 py-2.5 rounded-full bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 text-xs sm:text-[13.5px] text-slate-500 hover:border-[#2563EB] dark:hover:border-[#489FFF] transition-colors truncate whitespace-nowrap"
+                    >
+                      Share knowledge, ask a question or connect...
+                    </button>
+                  </div>
 
-                {/* Subtle End of Feed mark */}
-                <div className="py-6 text-center text-xs text-slate-400">
-                  <span>Showing {displayedPosts.length} discussions</span>
+                  <div className="mt-3 pl-12 flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => openComposerWithOptions({ type: 'question' })}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900/70 hover:border-[#2563EB] hover:text-[#081440] dark:hover:border-[#489FFF] dark:hover:text-[#489FFF] text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5 text-slate-600 dark:text-[#489FFF]" />
+                      <span>Question</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => openComposerWithOptions({ type: 'poll' })}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900/70 hover:border-[#2563EB] hover:text-[#081440] dark:hover:border-[#489FFF] dark:hover:text-[#489FFF] text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
+                    >
+                      <BarChart2 className="w-3.5 h-3.5 text-slate-600 dark:text-[#489FFF]" />
+                      <span>Poll</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => openComposerWithOptions({ type: 'general_update', autoPhoto: true })}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900/70 hover:border-[#2563EB] hover:text-[#081440] dark:hover:border-[#489FFF] dark:hover:text-[#489FFF] text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5 text-slate-600 dark:text-[#489FFF]" />
+                      <span>Photo</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => openComposerWithOptions({ type: 'discussion' })}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900/70 hover:border-[#2563EB] hover:text-[#081440] dark:hover:border-[#489FFF] dark:hover:text-[#489FFF] text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5 text-slate-600 dark:text-[#489FFF]" />
+                      <span>Discussion</span>
+                    </button>
+                  </div>
                 </div>
+
+                {/* Underline Feed Tabs + Post Type & Sort Dropdowns */}
+                <div className="flex items-center justify-between gap-3 border-b border-[#E5EAF2] dark:border-slate-800 pt-1">
+                  <div className="flex items-center gap-6 overflow-x-auto no-scrollbar">
+                    {[
+                      { id: 'for-you', label: 'For You', icon: Sparkles },
+                      { id: 'trending', label: 'Trending', icon: Flame },
+                      { id: 'latest', label: 'Latest', icon: Clock },
+                      ...(activeFeedTab === 'following'
+                        ? [{ id: 'following', label: 'Following', icon: Users }]
+                        : []),
+                      ...(activeFeedTab === 'discussions'
+                        ? [{ id: 'discussions', label: 'Discussions', icon: MessageSquare }]
+                        : []),
+                      ...(activeFeedTab === 'opportunities'
+                        ? [{ id: 'opportunities', label: 'Opportunities', icon: Briefcase }]
+                        : []),
+                    ].map((t) => {
+                      const active = activeFeedTab === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveFeedTab(t.id as CommunityFeedTab);
+                            setVisibleCount(PAGE_SIZE);
+                          }}
+                          className={`relative pb-3 pt-1 text-[13px] font-semibold transition-colors whitespace-nowrap ${
+                            active
+                              ? 'text-[#2563EB] dark:text-[#489FFF]'
+                              : 'text-slate-600 dark:text-slate-400 hover:text-[#081440] dark:hover:text-slate-200'
+                          }`}
+                        >
+                          {t.label}
+                          {active && (
+                            <span className="absolute left-0 right-0 bottom-0 h-[2.5px] rounded-full bg-[#2563EB] dark:bg-[#489FFF]" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pb-2 flex items-center gap-2 shrink-0">
+                    <select
+                      aria-label="Filter by post type"
+                      value={feedTypeFilter}
+                      onChange={(e) => {
+                        setFeedTypeFilter(e.target.value as 'all' | CommunityPostType);
+                        setVisibleCount(PAGE_SIZE);
+                      }}
+                      className="px-2.5 py-1.5 text-xs font-medium rounded-xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#2563EB]"
+                    >
+                      <option value="all">All types</option>
+                      <option value="question">Questions</option>
+                      <option value="poll">Polls</option>
+                      <option value="discussion">Discussions</option>
+                      <option value="knowledge_sharing">Knowledge</option>
+                    </select>
+                    <select
+                      aria-label="Sort feed posts"
+                      value={feedSortBy}
+                      onChange={(e) => {
+                        setFeedSortBy(e.target.value as CommunitySortBy);
+                        setVisibleCount(PAGE_SIZE);
+                      }}
+                      className="px-3 py-1.5 text-xs font-medium rounded-xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#2563EB]"
+                    >
+                      <option value="relevant">Relevant</option>
+                      <option value="recent">Recent</option>
+                      <option value="top">Top</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Active Search Filter Strip */}
+                {(searchQuery || selectedCategory !== 'All' || feedTypeFilter !== 'all' || activeFeedTab === 'discussions' || activeFeedTab === 'opportunities') && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 text-xs">
+                    <span className="text-slate-600 dark:text-slate-300">
+                      Showing <strong className="tabular-nums text-[#081440] dark:text-white">{feedPosts.length}</strong>{' '}
+                      {feedTypeFilter !== 'all'
+                        ? `${feedTypeFilter.replace('_', ' ')} posts`
+                        : activeFeedTab === 'discussions'
+                        ? 'discussions, polls & questions'
+                        : activeFeedTab === 'opportunities'
+                        ? 'opportunity posts'
+                        : 'posts'}
+                      {selectedCategory !== 'All' ? ` in ${selectedCategory}` : ''}
+                      {searchQuery ? ` matching "${searchQuery}"` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setSelectedCategory('All');
+                        setFeedTypeFilter('all');
+                        if (activeFeedTab === 'discussions' || activeFeedTab === 'opportunities') {
+                          setActiveFeedTab('for-you');
+                        }
+                      }}
+                      className="font-semibold text-[#2563EB] dark:text-[#489FFF] hover:underline"
+                    >
+                      Reset filters
+                    </button>
+                  </div>
+                )}
+
+                {/* Approved Top/Feed Sponsored Event Placement (Explicitly labeled) */}
+                {topPromos.length > 0 && (
+                  <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2 text-[11px]">
+                        <span className="font-bold uppercase tracking-wider text-[#2563EB] dark:text-[#489FFF]">
+                          {topPromos[0].label}
+                        </span>
+                        <span className="text-slate-400">·</span>
+                        <span className="text-slate-500">
+                          {topPromos[0].eventDate} · {topPromos[0].eventLocation}
+                        </span>
+                      </div>
+                      <div className="text-sm font-bold text-[#081440] dark:text-white mt-1">
+                        {topPromos[0].eventTitle}
+                      </div>
+                      <div className="text-xs text-slate-500 mt-0.5">
+                        Hosted by {topPromos[0].organizerName}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handlePromotionClick(topPromos[0])}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-xs font-semibold shrink-0 whitespace-nowrap"
+                    >
+                      View Event <ArrowUpRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                {/* Feed Posts List */}
+                {isFeedHydrating && feedPosts.length === 0 ? (
+                  <div className="space-y-4" aria-label="Loading community feed">
+                    {[1, 2].map((skeletonIdx) => (
+                      <div
+                        key={skeletonIdx}
+                        className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-5 space-y-3 animate-pulse"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-800" />
+                          <div className="space-y-1.5 flex-1">
+                            <div className="h-3.5 w-32 bg-slate-200 dark:bg-slate-800 rounded" />
+                            <div className="h-2.5 w-24 bg-slate-100 dark:bg-slate-800/70 rounded" />
+                          </div>
+                        </div>
+                        <div className="h-4 w-3/4 bg-slate-200 dark:bg-slate-800 rounded" />
+                        <div className="h-3 w-full bg-slate-100 dark:bg-slate-800/70 rounded" />
+                        <div className="h-3 w-5/6 bg-slate-100 dark:bg-slate-800/70 rounded" />
+                      </div>
+                    ))}
+                  </div>
+                ) : feedPosts.length === 0 ? (
+                  <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-10 text-center space-y-2">
+                    <div className="text-sm font-bold text-[#081440] dark:text-white">
+                      No matching discussions found
+                    </div>
+                    <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                      Try clearing your filters or start a new discussion, question, or poll in this topic.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setSelectedCategory('All');
+                        setFeedTypeFilter('all');
+                        setActiveFeedTab('for-you');
+                      }}
+                      className="mt-2 px-4 py-2 rounded-xl bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-xs font-semibold"
+                    >
+                      Reset Feed Filters
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {feedPosts.slice(0, visibleCount).map((p, idx) => renderPostCard(p, false, idx === 0))}
+                    {feedPosts.length > visibleCount && (
+                      <button
+                        type="button"
+                        onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                        className="w-full py-3 rounded-2xl bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 text-xs font-semibold text-[#081440] dark:text-[#489FFF] hover:border-[#2563EB] dark:hover:border-[#489FFF] transition-colors"
+                      >
+                        Load more discussions ({feedPosts.length - visibleCount} remaining)
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
-          </section>
 
-          {/* Right Rail: Trending Topics & Active Builders */}
-          <CommunitySidebarRight
-            connections={connections}
-            onToggleConnect={handleToggleConnect}
-            onTagClick={(tag) => setSelectedTag(tag)}
-            selectedTag={selectedTag}
-            onViewEventClick={() => {
-              const eventPost = posts.find((p) => p.type === 'event');
-              if (eventPost) setInspectingEventPost(eventPost);
-            }}
-            onOpenUserProfile={handleOpenAuthorProfile}
-            onSelectCategory={(cat) => setActiveCategory(cat as any)}
+            {/* MY POSTS */}
+            {activeSection === 'my-posts' && (
+              <MyPostsView
+                posts={myPosts}
+                initialTab={myPostsInitialTab}
+                renderPostCard={(p) => renderPostCard(p, true)}
+                onOpenComposer={() => openComposerWithOptions()}
+              />
+            )}
+
+            {/* MY ACTIVITY */}
+            {activeSection === 'my-activity' && currentUserId && (
+              <MyActivityView
+                currentUserId={currentUserId}
+                posts={posts}
+                comments={comments}
+                ratings={ratings}
+                onOpenPost={openPostInFeed}
+              />
+            )}
+
+            {/* FOLLOWING */}
+            {activeSection === 'following' && currentUserId && (
+              <FollowingView
+                currentUserId={currentUserId}
+                members={members}
+                follows={follows}
+                blockedUserIds={blockedUserIds}
+                onToggleFollow={handleToggleFollow}
+                onOpenProfile={(m) => setProfileModalMember(m)}
+              />
+            )}
+
+            {/* CONNECTIONS */}
+            {activeSection === 'connections' && currentUserId && (
+              <ConnectionsView
+                currentUserId={currentUserId}
+                members={members}
+                connections={connections}
+                blockedUserIds={blockedUserIds}
+                canSendConnectionTo={canSendConnectionTo}
+                onSendConnectionRequest={handleSendConnectionRequest}
+                onAcceptRequest={(id) => handleUpdateConnection(id, 'accepted')}
+                onDeclineRequest={(id) => handleUpdateConnection(id, 'declined')}
+                onCancelRequest={(id) => handleUpdateConnection(id, 'cancelled')}
+                onRemoveConnection={(id) => handleUpdateConnection(id, 'cancelled')}
+                onMessageUser={handleOpenConversation}
+                onOpenProfile={(m) => setProfileModalMember(m)}
+                onOpenSettings={() => setActiveSection('settings')}
+              />
+            )}
+
+            {/* MESSAGES */}
+            {activeSection === 'messages' && currentUserId && (
+              <CommunityMessagesPanel
+                currentUserId={currentUserId}
+                acceptedConnections={acceptedConnectionMembers}
+                blockedUserIds={blockedUserIds}
+                conversations={conversations}
+                messages={messages}
+                posts={posts}
+                activeConversationId={activeConversationId}
+                onSelectConversation={(convId) => setActiveConversationId(convId)}
+                onStartConversation={(otherId) => handleOpenConversation(otherId)}
+                onSendMessage={(otherId, text) => handleSendMessage(otherId, text)}
+                onOpenSharedPost={openPostInFeed}
+                onOpenProfile={(m) => setProfileModalMember(m)}
+                onBlockUser={handleToggleBlock}
+                onReportMessage={(msg) =>
+                  setReportTarget({
+                    targetType: 'message',
+                    targetId: msg.id,
+                    targetPreview: msg.text || 'Shared post message',
+                    targetOwnerId: msg.senderId,
+                  })
+                }
+                onGoToConnections={() => setActiveSection('connections')}
+              />
+            )}
+
+            {/* BOOKMARKS */}
+            {activeSection === 'bookmarks' && (
+              <BookmarksView
+                posts={bookmarkedPosts}
+                renderPostCard={(p) => renderPostCard(p, false)}
+              />
+            )}
+
+            {/* TOP PEOPLE */}
+            {activeSection === 'top-people' && (
+              <TopPeopleView
+                ratings={ratings}
+                members={members}
+                onOpenProfile={(m) => setProfileModalMember(m)}
+              />
+            )}
+
+            {/* PROMOTE EVENT */}
+            {activeSection === 'promote-event' && currentUserId && (
+              <PromoteEventView
+                currentUserId={currentUserId}
+                currentUserName={currentAuthorObj.name}
+                liveEvents={liveEvents}
+                packages={promoPackages}
+                myCampaigns={promotions.filter((p) => p.organizerId === currentUserId)}
+                onSubmitCampaign={handleSubmitPromotion}
+                onNavigateEvents={() => navigate('events')}
+              />
+            )}
+
+            {/* COMMUNITY SETTINGS */}
+            {activeSection === 'settings' && currentUserId && (
+              <CommunitySettingsView
+                settings={userSettings}
+                allMembers={members}
+                onSaveSettings={(up) => {
+                  handleSaveSettings(up);
+                  toast.success('Community profile & privacy settings updated.');
+                }}
+                onUnblockUser={handleToggleBlock}
+              />
+            )}
+
+            {/* FOGSLY VERIFIED (BLUE TICK & PAID PLANS) */}
+            {activeSection === 'verification' && (
+              <VerifiedPerksView
+                currentUserName={currentAuthorObj.name}
+                isPreviewMode={isPreviewMode}
+                membership={verifiedMembership}
+                onSubmitVerificationRequest={handleSubmitVerificationRequest}
+                onDeactivatePreview={() => {
+                  const reset: VerifiedMembershipState = { active: false, planId: null, status: 'none' };
+                  setVerifiedMembership(reset);
+                  try {
+                    localStorage.removeItem('fogsly_comm_verified_plan');
+                  } catch {
+                    // ignore
+                  }
+                  toast.success('Verification preview reset.');
+                }}
+              />
+            )}
+
+            {/* ADMIN DASHBOARD */}
+            {activeSection === 'admin' && (
+              <AdminDashboardView
+                isAdmin={isAdmin}
+                initialTab={adminPendingPosts > 0 ? 'posts' : 'overview'}
+                posts={posts}
+                comments={comments}
+                members={members}
+                categories={categoriesWithCounts}
+                connections={connections}
+                messages={messages}
+                ratings={ratings}
+                reports={reports}
+                appeals={appeals}
+                auditLogs={auditLogs}
+                packages={promoPackages}
+                promotions={promotions}
+                analyticsEvents={analyticsEvents}
+                onModeratePost={handleModeratePost}
+                onUpdateReportStatus={handleUpdateReportStatus}
+                onResolveAppeal={handleResolveAppeal}
+                onModerateUser={handleModerateUser}
+                onManageCategory={handleManageCategory}
+                onRemoveRating={handleRemoveRatingAdmin}
+                onPublishAnnouncement={handlePublishAnnouncement}
+                onSavePackage={handleSavePackage}
+                onModeratePromotion={handleModeratePromotion}
+              />
+            )}
+          </main>
+
+          {/* RIGHT SIDEBAR (Desktop xl+) */}
+          {activeSection !== 'admin' &&
+            activeSection !== 'messages' &&
+            activeSection !== 'create-post' &&
+            activeSection !== 'verification' && (
+            <div className="hidden xl:block xl:col-span-3 sticky top-4">
+              <CommunitySidebarRight
+                posts={posts}
+                members={members}
+                currentUserId={currentUserId}
+                isPreviewMode={isPreviewMode}
+                followingIds={followingIds}
+                topPeople={topPeoplePreview}
+                liveJobs={liveJobs}
+                liveEvents={liveEvents}
+                activePromotions={activePromotions}
+                onToggleFollow={handleToggleFollow}
+                onOpenProfile={(m) => setProfileModalMember(m)}
+                onSelectTopic={(topic) => {
+                  setSearchQuery(topic);
+                  setActiveSection('feed');
+                }}
+                onOpenTopPeople={() => setActiveSection('top-people')}
+                onNavigateModule={(mod, entityId) => {
+                  trackEvent({
+                    eventType: mod === 'fog-jobs' ? 'job_attachment_click' : 'event_attachment_click',
+                    userId: currentUserId || 'guest',
+                    targetId: entityId,
+                    sourceModule: mod,
+                  });
+                  navigate(mod);
+                }}
+                onPromotionClick={handlePromotionClick}
+                onPromotionImpression={handlePromotionImpression}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* MOBILE NAVIGATION DRAWER */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 bg-slate-950/60"
           />
+          <div className="relative z-10 w-72 max-w-[85vw] bg-[#F5F7FB] dark:bg-[#070B14] h-full overflow-y-auto no-scrollbar p-4 shadow-2xl">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-sm font-bold text-[#081440] dark:text-white">
+                FOGSLY Community
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <CommunitySidebarLeft
+              currentAuthor={currentAuthorObj}
+              isSignedIn={Boolean(currentUser)}
+              isPreviewMode={isPreviewMode}
+              activeSection={activeSection}
+              activeFeedTab={activeFeedTab}
+              selectedCategory={selectedCategory}
+              categories={categoriesWithCounts}
+              isAdmin={isAdmin}
+              isVerified={verifiedMembership.active}
+              activeMyPostsTab={myPostsInitialTab}
+              activeFeedTypeFilter={feedTypeFilter}
+              counts={sidebarCounts}
+              onSelectFeedTab={(tab) => {
+                setActiveSection('feed');
+                setActiveFeedTab(tab);
+                setMobileMenuOpen(false);
+              }}
+              onSelectSection={(sec) => {
+                setMobileMenuOpen(false);
+                if (
+                  sec !== 'feed' &&
+                  sec !== 'top-people' &&
+                  sec !== 'verification' &&
+                  !isPreviewMode &&
+                  !requireAuth('access this section')
+                ) {
+                  return;
+                }
+                if (sec === 'my-posts') {
+                  setMyPostsInitialTab('all');
+                }
+                setActiveSection(sec);
+              }}
+              onSelectMyPostsTab={(tab) => {
+                setMyPostsInitialTab(tab);
+                setActiveSection('my-posts');
+                setMobileMenuOpen(false);
+              }}
+              onSelectFeedType={(type) => {
+                setFeedTypeFilter(type);
+                setActiveSection('feed');
+                setMobileMenuOpen(false);
+              }}
+              onSelectCategory={(cat) => {
+                setActiveSection('feed');
+                setSelectedCategory(cat);
+                setMobileMenuOpen(false);
+              }}
+              onOpenComposer={() => {
+                setMobileMenuOpen(false);
+                openComposerWithOptions();
+              }}
+              onRequestCustomCategory={() => {
+                setMobileMenuOpen(false);
+                openComposerWithOptions();
+              }}
+              onOpenNotifications={() => {
+                setMobileMenuOpen(false);
+                if (!requireAuth('view notifications')) return;
+                setNotifOpen(true);
+              }}
+              onOpenSignIn={() => {
+                setMobileMenuOpen(false);
+                setSignInModalOpen(true);
+              }}
+            />
+          </div>
         </div>
-      </main>
-
-      {/* Back to Top */}
-      {showScrollTop && (
-        <button
-          onClick={scrollToTop}
-          aria-label="Back to top"
-          className="fixed bottom-6 right-6 z-40 p-2.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 shadow-md hover:scale-105 transition-all cursor-pointer"
-        >
-          <ArrowUp className="w-4 h-4" />
-        </button>
       )}
 
-      {/* Non-Intrusive Toast Feedback */}
-      {toastMessage && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-lg bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 text-xs font-medium shadow-lg flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
-          <Check className="w-3.5 h-3.5 text-blue-400 stroke-[3]" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      {/* DEDICATED MOBILE BOTTOM NAVIGATION BAR */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-[#0D1527] border-t border-[#E5EAF2] dark:border-slate-800 px-2 py-1.5 grid grid-cols-5 gap-1">
+        {[
+          { id: 'feed', label: 'Feed', icon: Home },
+          { id: 'connections', label: 'Network', icon: Users, badge: pendingIncomingCount },
+          { id: 'create', label: 'Post', icon: Plus },
+          { id: 'messages', label: 'Chat', icon: MessageSquare, badge: unreadMessagesCount },
+          { id: 'top-people', label: 'Top', icon: Trophy },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active =
+            activeSection === item.id ||
+            (item.id === 'create' && activeSection === 'create-post');
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                if (item.id === 'create') {
+                  openComposerWithOptions();
+                  return;
+                }
+                if ((item.id === 'connections' || item.id === 'messages') && !requireAuth('access this view')) {
+                  return;
+                }
+                setActiveSection(item.id as CommunityNavSection);
+              }}
+              className={`relative flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-semibold ${
+                item.id === 'create'
+                  ? active
+                    ? 'bg-[#2563EB] text-white dark:bg-[#3b8ee6] dark:text-white'
+                    : 'bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440]'
+                  : active
+                  ? 'text-[#081440] dark:text-[#489FFF]'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span className="mt-0.5">{item.label}</span>
+              {typeof item.badge === 'number' && item.badge > 0 && (
+                <span className="absolute top-0.5 right-2.5 min-w-[14px] h-3.5 px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
 
-      {/* Modals */}
-      <CreatePostModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSubmitPost={handleCreatePost}
-        currentUser={currentUser}
-      />
+      {/* MODALS */}
 
-      <AdminModerationModal
-        isOpen={isAdminModalOpen}
-        onClose={() => setIsAdminModalOpen(false)}
-        pendingPosts={pendingPosts}
-        reportedPosts={reportedPosts}
-        onApprovePost={handleApprovePost}
-        onRejectPost={handleRejectPost}
-        onRemoveReportedContent={handleRemoveReportedContent}
-        onDismissReport={handleDismissReport}
-      />
-
-      <UserProfileModal
-        isOpen={!!inspectingAuthor}
-        onClose={() => setInspectingAuthor(null)}
-        author={inspectingAuthor}
-        isConnected={connections.some(
-          (c) => c.userId === inspectingAuthor?.id && c.status === 'connected'
-        )}
-        onToggleConnect={(authorId) => handleToggleConnect(authorId)}
-        onSendMessage={(author) => {
-          if (navigate) navigate('chat');
-        }}
-      />
-
-      <OpportunityDetailModal
-        isOpen={!!inspectingOpportunityPost}
-        onClose={() => setInspectingOpportunityPost(null)}
-        post={inspectingOpportunityPost}
-        onDiscussClick={(postId) => {
-          const postEl = document.getElementById(`community-post-${postId}`);
-          if (postEl) postEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }}
-        onApplyClick={() => {
-          if (navigate) navigate('fog-jobs');
-        }}
-      />
-
-      <EventDetailModal
-        isOpen={!!inspectingEventPost}
-        onClose={() => setInspectingEventPost(null)}
-        post={inspectingEventPost}
-        onDiscussClick={(postId) => {
-          const postEl = document.getElementById(`community-post-${postId}`);
-          if (postEl) postEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }}
-        onRegisterClick={() => {
-          if (navigate) navigate('events');
-        }}
+      <ShareToConnectionModal
+        isOpen={Boolean(sharePost)}
+        onClose={() => setSharePost(null)}
+        post={sharePost}
+        acceptedConnections={acceptedConnectionMembers}
+        onSendShare={handleSharePostToConnections}
+        onGoToConnections={() => setActiveSection('connections')}
       />
 
       <ReportModal
-        isOpen={!!reportingPostId}
-        onClose={() => {
-          setReportingPostId(null);
-          setReportingCommentId(null);
-        }}
-        onSubmitReport={handleConfirmReport}
-        targetType={reportingCommentId ? 'comment' : 'post'}
+        isOpen={Boolean(reportTarget)}
+        onClose={() => setReportTarget(null)}
+        target={reportTarget}
+        onSubmitReport={handleSubmitReport}
       />
+
+      <OpportunityRatingsModal
+        isOpen={Boolean(ratingOpportunity)}
+        onClose={() => setRatingOpportunity(null)}
+        opportunity={ratingOpportunity}
+        ratings={ratings}
+        currentUserId={currentUserId}
+        onSubmitRating={handleSubmitRating}
+        onDeleteRating={handleDeleteRating}
+        onReportRating={(r) => {
+          setRatingOpportunity(null);
+          setReportTarget({
+            targetType: 'rating',
+            targetId: r.id,
+            targetPreview: `${r.stars}★ rating on ${r.entityTitle}: ${r.reviewText || '(no text)'}`,
+            targetOwnerId: r.reviewerId,
+          });
+        }}
+      />
+
+      <UserProfileModal
+        isOpen={Boolean(profileModalMember)}
+        onClose={() => setProfileModalMember(null)}
+        member={profileModalMember}
+        currentUserId={currentUserId}
+        posts={posts}
+        comments={comments}
+        follows={follows}
+        connections={connections}
+        isBlocked={Boolean(profileModalMember && blockedUserIds.has(profileModalMember.id))}
+        canConnectResult={
+          profileModalMember
+            ? canSendConnectionTo(profileModalMember)
+            : { allowed: false }
+        }
+        onToggleFollow={handleToggleFollow}
+        onSendConnectionRequest={handleSendConnectionRequest}
+        onMessageUser={handleOpenConversation}
+        onToggleBlock={handleToggleBlock}
+        onReportUser={(m) =>
+          setReportTarget({
+            targetType: 'user',
+            targetId: m.id,
+            targetPreview: `${m.name} (@${m.username})`,
+            targetOwnerId: m.id,
+          })
+        }
+        onOpenPost={openPostInFeed}
+      />
+
+      {/* Sign In Modal (Reuses existing FOGSLY authService) */}
+      {signInModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="w-full max-w-sm bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#E5EAF2] dark:border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <User className="w-4 h-4 text-[#081440] dark:text-[#489FFF]" />
+                <h3 className="text-sm font-bold text-[#081440] dark:text-white">
+                  Sign in to FOGSLY
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSignInModalOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleQuickSignIn} className="p-5 space-y-3.5">
+              <p className="text-xs text-slate-500">
+                Sign in with your FOGSLY account to create posts, connect with members, rate opportunities, and message connections.
+              </p>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Email or Username
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={signInIdentifier}
+                  onChange={(e) => setSignInIdentifier(e.target.value)}
+                  placeholder="e.g. hafinain69@gmail.com or nain123"
+                  className="w-full px-3 py-2 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={signInPassword}
+                  onChange={(e) => setSignInPassword(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white"
+                />
+              </div>
+              <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#489FFF] shrink-0" />
+                <span>Admin accounts automatically unlock the Admin Console.</span>
+              </div>
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-lg bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-xs font-semibold"
+              >
+                Continue to FOGSLY Community
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
-};
-
-export default CommunityPage;
+}

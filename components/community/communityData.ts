@@ -1,893 +1,1716 @@
-import { CommunityPost, CommunityNotification, CommunityConnection } from './types';
+import {
+  CommunityAuthor,
+  CommunityCategory,
+  CommunityComment,
+  CommunityConnectionRecord,
+  CommunityConversation,
+  CommunityFollow,
+  CommunityMessage,
+  CommunityNotification,
+  CommunityPost,
+  OpportunityRating,
+  PromotionPackage,
+  ReactionType,
+  ReportReason,
+} from './types';
 
-export const INITIAL_COMMUNITY_POSTS: CommunityPost[] = [
-  // 1. PINNED & EXCLUSIVE FOGSLY NATIONAL GRANT
+export const DEFAULT_COMMUNITY_CATEGORIES: CommunityCategory[] = [
+  { id: 'cat-technology', name: 'Technology', slug: 'technology', description: 'Systems, cloud infrastructure, emerging tech, and engineering trends.', isDefault: true, status: 'active', createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: 'cat-programming', name: 'Programming', slug: 'programming', description: 'Software architecture, languages, frameworks, and code reviews.', isDefault: true, status: 'active', createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: 'cat-freelancing', name: 'Freelancing', slug: 'freelancing', description: 'Client acquisition, proposals, pricing, and remote delivery.', isDefault: true, status: 'active', createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: 'cat-career', name: 'Career', slug: 'career', description: 'Interviews, resumes, career transitions, and compensation strategy.', isDefault: true, status: 'active', createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: 'cat-business', name: 'Business', slug: 'business', description: 'Operations, B2B strategy, growth models, and leadership.', isDefault: true, status: 'active', createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: 'cat-entrepreneurship', name: 'Entrepreneurship', slug: 'entrepreneurship', description: 'Founder lessons, bootstrapping, fundraising, and execution.', isDefault: true, status: 'active', createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: 'cat-education', name: 'Education', slug: 'education', description: 'University pathways, scholarships, certifications, and learning roadmaps.', isDefault: true, status: 'active', createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: 'cat-design', name: 'Design', slug: 'design', description: 'UI/UX craft, design systems, brand identity, and user research.', isDefault: true, status: 'active', createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: 'cat-marketing', name: 'Marketing', slug: 'marketing', description: 'Growth, content strategy, performance campaigns, and SEO.', isDefault: true, status: 'active', createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: 'cat-ai', name: 'AI', slug: 'ai', description: 'Applied machine learning, LLM agents, MLOps, and AI workflows.', isDefault: true, status: 'active', createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: 'cat-startups', name: 'Startups', slug: 'startups', description: 'Early-stage teams, product-market fit, accelerators, and demos.', isDefault: true, status: 'active', createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: 'cat-networking', name: 'Networking', slug: 'networking', description: 'Mentorship, collaborations, co-founder search, and community meetups.', isDefault: true, status: 'active', createdAt: '2026-01-01T00:00:00.000Z' },
+];
+
+export const REACTION_META: Record<ReactionType, { label: string; colorClass: string; activeBg: string }> = {
+  like: { label: 'Like', colorClass: 'text-[#081440] dark:text-[#489FFF]', activeBg: 'bg-[#489FFF]/12 text-[#081440] dark:text-[#489FFF]' },
+  love: { label: 'Love', colorClass: 'text-rose-600 dark:text-rose-400', activeBg: 'bg-rose-500/10 text-rose-600 dark:text-rose-400' },
+  celebrate: { label: 'Celebrate', colorClass: 'text-emerald-600 dark:text-emerald-400', activeBg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' },
+  helpful: { label: 'Helpful', colorClass: 'text-amber-600 dark:text-amber-400', activeBg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400' },
+  interesting: { label: 'Interesting', colorClass: 'text-indigo-600 dark:text-indigo-400', activeBg: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400' },
+};
+
+export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
+  spam: 'Spam or unsolicited promotion',
+  harassment: 'Harassment or bullying',
+  fake_opportunity: 'Fake or fraudulent opportunity',
+  misleading_info: 'Misleading or inaccurate information',
+  impersonation: 'Impersonation',
+  inappropriate_content: 'Inappropriate content',
+  other: 'Other',
+};
+
+export const POST_TYPE_LABELS: Record<string, string> = {
+  question: 'Question',
+  discussion: 'Discussion',
+  knowledge_sharing: 'Knowledge Sharing',
+  general_update: 'General Update',
+  poll: 'Poll',
+  announcement: 'Official Announcement',
+};
+
+export const DEFAULT_PROMOTION_PACKAGES: PromotionPackage[] = [
   {
-    id: 'post-fogsly-grant',
-    communityId: 'fogsly-universal',
-    author: {
-      id: 'fogsly-official',
-      name: 'Fogsly Core Team',
-      role: 'Official Platform Architecture & Ecosystem',
-      avatar: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=200&auto=format&fit=crop&q=80',
-      verified: true,
-      bio: 'The core engineering, talent vetting, and developer grant council behind Fogsly Pakistan.',
-      company: 'Fogsly Global Ecosystem',
-      location: 'Islamabad / Silicon Valley',
-    },
-    type: 'announcement',
-    title: 'Fogsly Ecosystem Initiative: $15,000 National Tech Dev Grant & 2026 Global Remote Cohort',
-    content: `We are thrilled to launch the Fogsly 2026 Ecosystem Acceleration Program — directly backing Pakistan's top engineers, SaaS creators, and open-source architects with non-dilutive capital and verified international pipeline placement.
+    id: 'pkg-sidebar-featured',
+    name: 'Featured Event — Sidebar Spotlight',
+    placement: 'right_sidebar',
+    label: 'Featured',
+    durationDays: 7,
+    priceAmount: 4500,
+    currency: 'PKR',
+    description: 'Appears in the Community right sidebar Featured Events module with verified impressions and click tracking.',
+    conditions: 'Event must be active and approved in FOGSLY Events. Subject to moderation review and payment verification before activation.',
+    isActive: true,
+    updatedAt: '2026-01-15T00:00:00.000Z',
+  },
+  {
+    id: 'pkg-feed-sponsored',
+    name: 'Sponsored Community Placement',
+    placement: 'feed_highlight',
+    label: 'Sponsored',
+    durationDays: 14,
+    priceAmount: 9500,
+    currency: 'PKR',
+    description: 'Dedicated clearly labeled Sponsored placement inside the Community feed stream and sidebar discovery rail.',
+    conditions: 'Must link to an existing FOGSLY Event. Clearly marked Sponsored. Expires automatically after 14 days.',
+    isActive: true,
+    updatedAt: '2026-01-15T00:00:00.000Z',
+  },
+  {
+    id: 'pkg-top-promoted',
+    name: 'Community Highlight — Banner & Rail',
+    placement: 'community_top',
+    label: 'Promoted',
+    durationDays: 30,
+    priceAmount: 18000,
+    currency: 'PKR',
+    description: 'High-visibility Promoted event card at the top of Community discovery plus right-rail inclusion for 30 days.',
+    conditions: 'Requires organizer verification, admin review, and verified payment confirmation prior to going live.',
+    isActive: true,
+    updatedAt: '2026-01-15T00:00:00.000Z',
+  },
+];
 
-EXCLUSIVE COHORT BENEFITS:
-• $15,000 in direct non-equity milestone grants disbursed via escrow
-• Direct 1-on-1 architecture reviews with Silicon Valley staff engineers & Y-Combinator alumni
-• Fast-track interview access to 25+ vetted US/UK partner companies hiring at $4,000–$8,000/month
-• $1,000 AWS & Google Cloud credits + free Fogsly Verified Pro Architect credentials
-• Priority access to private client bounties with 0% platform commission
+export const SEED_COMMUNITY_MEMBERS: CommunityAuthor[] = [
+  {
+    id: 'user-sana-khan',
+    username: 'sanakhan',
+    name: 'Sana Khan',
+    headline: 'CS Student & Aspiring Product Developer',
+    role: 'user',
+    avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=160&auto=format&fit=crop&q=80',
+    verified: false,
+    bio: 'Computer science undergraduate exploring frontend architecture, clean UX, and real-world portfolio projects.',
+    skills: ['React', 'TypeScript', 'Tailwind CSS', 'UI Design'],
+    interests: ['Career', 'Programming', 'Technology'],
+    location: 'Lahore, Pakistan',
+    company: 'FAST-NUCES',
+    moderationStatus: 'active',
+    connectionPrivacy: 'everyone',
+  },
+  {
+    id: 'user-ali-hassan',
+    username: 'alihassan',
+    name: 'Ali Hassan',
+    headline: 'Senior Product Engineer & Career Mentor',
+    role: 'user',
+    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=160&auto=format&fit=crop&q=80',
+    verified: true,
+    bio: 'Helping early-career engineers and freelancers ship production web apps and win global remote contracts.',
+    skills: ['Next.js', 'System Design', 'Freelance Consulting', 'Mentorship'],
+    interests: ['Technology', 'Career', 'Freelancing'],
+    location: 'Islamabad, Pakistan',
+    company: 'Nexus AI Labs',
+    moderationStatus: 'active',
+    connectionPrivacy: 'everyone',
+  },
+  {
+    id: 'user-ayesha-malik',
+    username: 'ayeshamalik',
+    name: 'Ayesha Malik',
+    headline: 'Lead Product Designer & Freelance Strategist',
+    role: 'user',
+    avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=160&auto=format&fit=crop&q=80',
+    verified: true,
+    bio: 'Design systems lead & client acquisition mentor hosting regular masterclasses on FOGSLY.',
+    skills: ['Figma', 'Design Systems', 'Client Hunting', 'Product Strategy'],
+    interests: ['Freelancing', 'Design', 'Business'],
+    location: 'Karachi, Pakistan',
+    company: 'FinScale Global',
+    moderationStatus: 'active',
+    connectionPrivacy: 'everyone',
+  },
+  {
+    id: 'user-bilal-raza',
+    username: 'bilalraza',
+    name: 'Bilal Raza',
+    headline: 'Full-Stack Developer & Open Source Builder',
+    role: 'user',
+    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=160&auto=format&fit=crop&q=80',
+    verified: true,
+    bio: 'Building practical developer tools, productivity web apps, and mentoring CS students across Pakistan.',
+    skills: ['TypeScript', 'Node.js', 'PostgreSQL', 'Deployment'],
+    interests: ['Programming', 'Technology', 'Career'],
+    location: 'Lahore, Pakistan',
+    company: 'OpenDev Studio',
+    moderationStatus: 'active',
+    connectionPrivacy: 'everyone',
+  },
+  {
+    id: 'user-fogsly-official',
+    username: 'fogsly',
+    name: 'FOGSLY Team',
+    headline: 'Official FOGSLY Ecosystem Operations',
+    role: 'admin',
+    avatar: '/FOGCOIN_SITE_ICON.png',
+    verified: true,
+    bio: 'Official announcements, trust updates, and verified ecosystem programs from FOGSLY.',
+    skills: ['Ecosystem', 'Opportunities', 'Community'],
+    interests: ['Career', 'AI', 'Startups'],
+    location: 'Pakistan & Global',
+    company: 'FOGSLY',
+    moderationStatus: 'active',
+    connectionPrivacy: 'everyone',
+  },
+  {
+    id: 'user-zainab-tariq',
+    username: 'zainabtariq',
+    name: 'Zainab Tariq',
+    headline: 'Applied AI Engineer & MLOps Lead',
+    role: 'user',
+    avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=160&auto=format&fit=crop&q=80',
+    verified: true,
+    bio: 'Architecting LLM evaluation pipelines, retrieval-augmented agents, and low-latency inference clusters.',
+    skills: ['Python', 'PyTorch', 'RAG', 'FastAPI', 'Kubernetes'],
+    interests: ['AI', 'Technology', 'Startups'],
+    location: 'Islamabad, Pakistan',
+    company: 'Nexus AI Labs',
+    moderationStatus: 'active',
+    connectionPrivacy: 'everyone',
+  },
+  {
+    id: 'user-hamza-farooq',
+    username: 'hamzafarooq',
+    name: 'Hamza Farooq',
+    headline: 'SaaS Founder & Product Strategist',
+    role: 'user',
+    avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=160&auto=format&fit=crop&q=80',
+    verified: true,
+    bio: 'Bootstrapped two B2B workflow products from Lahore to global ARR. Sharing honest founder playbooks.',
+    skills: ['B2B SaaS', 'Pricing', 'Go-to-Market', 'Product Management'],
+    interests: ['Startups', 'Entrepreneurship', 'Business'],
+    location: 'Karachi, Pakistan',
+    company: 'HyperFlow SaaS',
+    moderationStatus: 'active',
+    connectionPrivacy: 'everyone',
+  },
+  {
+    id: 'user-maham-siddiqui',
+    username: 'mahamsiddiqui',
+    name: 'Maham Siddiqui',
+    headline: 'Growth Marketer & Technical Content Lead',
+    role: 'user',
+    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=160&auto=format&fit=crop&q=80',
+    verified: false,
+    bio: 'Helping developer tools and SaaS teams turn technical documentation and case studies into organic pipeline.',
+    skills: ['Technical SEO', 'Content Strategy', 'Product Marketing', 'Analytics'],
+    interests: ['Marketing', 'Business', 'Startups'],
+    location: 'Islamabad, Pakistan',
+    company: 'HyperFlow SaaS',
+    moderationStatus: 'active',
+    connectionPrivacy: 'everyone',
+  },
+  {
+    id: 'user-usman-qureshi',
+    username: 'usmanqureshi',
+    name: 'Usman Qureshi',
+    headline: 'Web3 Protocol & Security Auditor',
+    role: 'user',
+    avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=160&auto=format&fit=crop&q=80',
+    verified: true,
+    bio: 'Auditing escrow protocols, Solidity contracts, and distributed settlement systems with Foundry.',
+    skills: ['Solidity', 'Rust', 'Smart Contract Audits', 'Cryptography'],
+    interests: ['Technology', 'Programming', 'Business'],
+    location: 'Lahore, Pakistan',
+    company: 'Aetheria Network',
+    moderationStatus: 'active',
+    connectionPrivacy: 'everyone',
+  },
+  {
+    id: 'user-hira-naeem',
+    username: 'hiranaeem',
+    name: 'Hira Naeem',
+    headline: 'Freelance UX Researcher & Design Mentor',
+    role: 'user',
+    avatar: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=160&auto=format&fit=crop&q=80',
+    verified: false,
+    bio: 'Conducting user interviews and usability studies for fintech, edtech, and remote marketplace teams.',
+    skills: ['User Research', 'Usability Testing', 'Information Architecture', 'Figma'],
+    interests: ['Design', 'Freelancing', 'Education'],
+    location: 'Multan, Pakistan',
+    company: 'Independent UX Studio',
+    moderationStatus: 'active',
+    connectionPrivacy: 'everyone',
+  },
+  {
+    id: 'user-danish-khalid',
+    username: 'danishkhalid',
+    name: 'Danish Khalid',
+    headline: 'Mobile Engineer (React Native & iOS)',
+    role: 'user',
+    avatar: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=160&auto=format&fit=crop&q=80',
+    verified: false,
+    bio: 'Shipping offline-first mobile apps and smooth animations with React Native, Expo, and Swift.',
+    skills: ['React Native', 'Expo', 'Swift', 'Offline Sync'],
+    interests: ['Programming', 'Technology', 'Career'],
+    location: 'Faisalabad, Pakistan',
+    company: 'Kinetix Mobile',
+    moderationStatus: 'active',
+    connectionPrivacy: 'everyone',
+  },
+  {
+    id: 'user-mariam-zahid',
+    username: 'mariamzahid',
+    name: 'Mariam Zahid',
+    headline: 'Data Scientist & Global Scholarship Advisor',
+    role: 'user',
+    avatar: 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=160&auto=format&fit=crop&q=80',
+    verified: true,
+    bio: 'Mentoring STEM students on international graduate fellowships, data portfolios, and research internships.',
+    skills: ['Data Science', 'SQL', 'Scholarships', 'Academic Writing'],
+    interests: ['Education', 'AI', 'Career'],
+    location: 'Karachi, Pakistan',
+    company: 'EduBridge Advisory',
+    moderationStatus: 'active',
+    connectionPrivacy: 'everyone',
+  },
+];
 
-WHO SHOULD APPLY?
-Full-stack engineers (Next.js/React/Node/Go/Rust), AI agents & LLM infrastructure builders, and senior freelancers ready to scale into high-ticket global consulting agencies.
+const HOURS_AGO = (h: number) => new Date(Date.now() - 1000 * 60 * 60 * h).toISOString();
+const DAYS_AHEAD = (d: number) => new Date(Date.now() + 1000 * 60 * 60 * 24 * d).toISOString();
 
-Applications are reviewed on a rolling basis. All members of the Fogsly Community receive priority evaluation. Ask any questions below!`,
-    tags: ['FogslyExclusive', 'DeveloperGrant', 'RemoteWork', 'TechPakistan', 'CareerGrowth'],
-    createdAt: '30 mins ago',
+export const SEED_COMMUNITY_POSTS: CommunityPost[] = [
+  {
+    id: 'post-sana-portfolio',
+    authorId: 'user-sana-khan',
+    author: SEED_COMMUNITY_MEMBERS[0],
+    type: 'question',
+    title: 'How are you building a portfolio while studying?',
+    content:
+      'I’m currently a student and want to start building a solid portfolio, but I’m a bit unsure where to begin. I’m collecting small project ideas and trying to stay consistent, but I’d love to hear from others — what helped you choose your first few portfolio projects?',
+    category: 'Career',
+    keywords: ['student portfolio', 'projects'],
+    tags: ['career', 'students', 'portfolio'],
+    mentions: [],
+    media: [],
+    attachments: [],
+    acceptedCommentId: 'cmt-sana-1',
     status: 'approved',
     isPinned: true,
-    isFogslyExclusive: true,
-    fogslyBadgeText: 'FOGSLY ECOSYSTEM INITIATIVE • $15,000 GRANT COHORT',
-    viewsCount: 5420,
-    likesCount: 384,
-    dislikesCount: 4,
-    likedByMe: true,
-    dislikedByMe: false,
-    savedByMe: true,
-    commentsCount: 3,
-    comments: [
+    createdAt: HOURS_AGO(4),
+    updatedAt: HOURS_AGO(4),
+    publishedAt: HOURS_AGO(4),
+    viewsCount: 348,
+    sharesCount: 9,
+    bookmarksCount: 28,
+    commentsCount: 4,
+    reactionCounts: { like: 12, love: 5, celebrate: 3, helpful: 16, interesting: 4 },
+    userReactions: {
+      'user-ali-hassan': 'like',
+      'user-ayesha-malik': 'love',
+      'user-bilal-raza': 'helpful',
+    },
+    reportsCount: 0,
+  },
+  {
+    id: 'post-freelancing-retainers',
+    authorId: 'user-ayesha-malik',
+    author: SEED_COMMUNITY_MEMBERS[2],
+    type: 'knowledge_sharing',
+    title: 'How to transition from one-off freelance gigs to recurring monthly retainers',
+    content:
+      'If you are building independent income in programming or design, start by packaging a clear 30-day deliverable before pitching long-term maintenance. Clients value predictable communication and shipped outcomes over hourly tracking.\n\nA simple 3-step structure that worked across 14 client accounts:\n1. Start with a fixed-scope Audit or Sprint Week.\n2. Document weekly Loom updates & measurable KPIs.\n3. Propose a quarterly productized retainer with guaranteed SLA turnaround.',
+    category: 'Freelancing',
+    keywords: ['client hunting', 'retainers', 'pricing'],
+    tags: ['freelancing', 'business', 'portfolio'],
+    mentions: [{ userId: 'user-ali-hassan', username: 'alihassan', displayName: 'Ali Hassan' }],
+    media: [
       {
-        id: 'comm-grant-1',
-        postId: 'post-fogsly-grant',
-        author: {
-          id: 'user-daniyal',
-          name: 'Daniyal Sheikh',
-          role: 'Top-Rated Plus Agency Founder',
-          avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-          verified: true,
-        },
-        content: 'This is monumental for Pakistan tech ecosystem! How will milestone evaluation work for developers building open-source developer tooling vs client-facing SaaS products?',
-        createdAt: '20 mins ago',
-        likesCount: 42,
-        dislikesCount: 1,
-        likedByMe: true,
-        dislikedByMe: false,
-        replies: [
-          {
-            id: 'rep-grant-1-1',
-            commentId: 'comm-grant-1',
-            author: {
-              id: 'fogsly-official',
-              name: 'Fogsly Core Team',
-              role: 'Official Platform Architecture & Ecosystem',
-              avatar: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=200&auto=format&fit=crop&q=80',
-              verified: true,
-            },
-            content: 'Great question Daniyal! Open-source tools are evaluated on GitHub velocity, test coverage, and ecosystem adoption, whereas SaaS products are judged on architecture resilience, load testing, and active user retention. Both tracks are equally funded!',
-            createdAt: '12 mins ago',
-            likesCount: 29,
-            dislikesCount: 0,
-            likedByMe: false,
-            dislikedByMe: false,
-            replyingToAuthorName: 'Daniyal Sheikh',
-          },
-          {
-            id: 'rep-grant-1-2',
-            commentId: 'comm-grant-1',
-            author: {
-              id: 'user-hamza-tariq',
-              name: 'Hamza Tariq',
-              role: 'Staff Engineer & International Consultant',
-              avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
-              verified: true,
-            },
-            content: 'Can confirm that the direct engineering reviews mentioned here are worth their weight in gold. Submitting two junior devs from my consulting group today.',
-            createdAt: '8 mins ago',
-            likesCount: 18,
-            dislikesCount: 0,
-            likedByMe: true,
-            dislikedByMe: false,
-            replyingToAuthorName: 'Daniyal Sheikh',
-          }
-        ]
+        id: 'media-retainer-1',
+        url: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=900&auto=format&fit=crop&q=80',
+        name: 'freelance-workshop.jpg',
+        mimeType: 'image/jpeg',
       },
-      {
-        id: 'comm-grant-2',
-        postId: 'post-fogsly-grant',
-        author: {
-          id: 'user-maria-ux',
-          name: 'Maria Sohail',
-          role: 'Principal Product Designer',
-          avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80',
-          verified: true,
-        },
-        content: 'Are design system architects and technical product designers eligible to apply as solo founders or co-founders?',
-        createdAt: '15 mins ago',
-        likesCount: 19,
-        dislikesCount: 0,
-        likedByMe: false,
-        dislikedByMe: false,
-        replies: [
-          {
-            id: 'rep-grant-2-1',
-            commentId: 'comm-grant-2',
-            author: {
-              id: 'fogsly-official',
-              name: 'Fogsly Core Team',
-              role: 'Official Platform Architecture & Ecosystem',
-              avatar: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=200&auto=format&fit=crop&q=80',
-              verified: true,
-            },
-            content: '100% yes Maria! High-fidelity design systems paired with code implementations are highly prized in this cohort. We encourage you to submit.',
-            createdAt: '6 mins ago',
-            likesCount: 14,
-            dislikesCount: 0,
-            likedByMe: true,
-            dislikedByMe: false,
-            replyingToAuthorName: 'Maria Sohail',
-          }
-        ]
-      }
-    ]
-  },
-
-  // 2. EXCLUSIVE FOGSLY VETTED CAREER DROP
-  {
-    id: 'post-fogsly-jobs',
-    communityId: 'fogsly-universal',
-    author: {
-      id: 'fogsly-talent',
-      name: 'Fogsly Talent Engine',
-      role: 'Verified Direct Talent & Escrow Desk',
-      avatar: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=200&auto=format&fit=crop&q=80',
-      verified: true,
-      bio: 'Direct, zero-commission verified placement for engineers and tech leads with US/UK international companies.',
-      company: 'Fogsly Vetted Network',
-      location: 'Global Remote',
-    },
-    type: 'opportunity',
-    title: 'Fogsly Vetted Pipeline: 15 Direct-Hire Remote Senior Roles ($3,500 – $7,500/mo) — Zero Agency Fees, Escrow Protected',
-    content: `The Fogsly Talent Engine has finalized exclusive contracts with 6 vetted venture-backed US & European startups actively hiring Pakistani technical talent this month.
-
-FEATURED POSITIONS:
-1. Staff Full-Stack Next.js 15 & AI Engineer ($5,500–$7,500/month) — SF AI Fintech
-2. Senior Go & Distributed Systems Engineer ($4,500–$6,500/month) — London Cloud Security
-3. Lead React Native & Web Performance Specialist ($4,000–$5,500/month) — Berlin HealthTech
-4. AI Agent Workflow Architect (Python/LangGraph/Next.js) ($5,000–$7,000/month) — New York
-5. Senior PostgreSQL & Database Reliability Engineer ($4,200–$6,000/month) — Austin SaaS
-
-FOGSLY VETTED ADVANTAGES:
-• 100% Direct Client Contracts (No agency cuts, zero percentage deducted)
-• Guaranteed on-time monthly USD inward wire / Elevate / SadaPay transfers
-• Verified Fogsly badge holders bypass automated ATS screens directly to CTO interview
-• 1-Click application via your Fogsly Community profile`,
-    tags: ['FogslyExclusive', 'RemoteJobs', 'USClients', 'Nextjs', 'HighSalary', 'VettedCareer'],
-    createdAt: '2 hours ago',
+    ],
+    attachments: [],
     status: 'approved',
-    isFogslyExclusive: true,
-    fogslyBadgeText: 'FOGSLY VETTED PIPELINE • DIRECT INTERNATIONAL ROLES',
-    viewsCount: 4180,
-    likesCount: 295,
-    dislikesCount: 2,
-    likedByMe: true,
-    dislikedByMe: false,
-    savedByMe: true,
-    opportunityData: {
-      title: '15 Exclusive Remote Roles ($3,500–$7,500/mo)',
-      company: 'Fogsly Global Partner Network',
-      location: '100% Remote (Pakistan / Global)',
-      type: 'Full-time',
-      country: 'USA, UK & Europe',
-      description: 'Exclusive direct-hire developer opportunities curated and escrow-vetted by Fogsly core talent engine.',
-      stipendOrSalary: '$3,500 – $7,500 / month (USD Net Direct)',
-      targetJobId: 'fogsly-exclusive-batch-2026',
-      tags: ['Next.js', 'Go', 'AI Agents', 'PostgreSQL', 'USD Direct'],
+    createdAt: HOURS_AGO(7),
+    updatedAt: HOURS_AGO(7),
+    publishedAt: HOURS_AGO(7),
+    viewsCount: 425,
+    sharesCount: 19,
+    bookmarksCount: 44,
+    commentsCount: 3,
+    reactionCounts: { like: 24, love: 6, celebrate: 5, helpful: 31, interesting: 8 },
+    userReactions: {
+      'user-bilal-raza': 'helpful',
+      'user-hamza-farooq': 'celebrate',
     },
-    commentsCount: 2,
-    comments: [
-      {
-        id: 'comm-job-1',
-        postId: 'post-fogsly-jobs',
-        author: {
-          id: 'user-asim-khan',
-          name: 'Asim Khan',
-          role: 'Senior React Developer',
-          avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&auto=format&fit=crop&q=80',
-          verified: false,
-        },
-        content: 'Is an interview prep or portfolio review session provided for candidates before the direct CTO round?',
-        createdAt: '1 hour ago',
-        likesCount: 16,
-        dislikesCount: 0,
-        likedByMe: true,
-        dislikedByMe: false,
-        replies: [
-          {
-            id: 'rep-job-1-1',
-            commentId: 'comm-job-1',
-            author: {
-              id: 'fogsly-talent',
-              name: 'Fogsly Talent Engine',
-              role: 'Verified Direct Talent & Escrow Desk',
-              avatar: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=200&auto=format&fit=crop&q=80',
-              verified: true,
-            },
-            content: 'Yes! Every shortlisted candidate receives a 30-minute system design mock and portfolio polish session with a Fogsly mentor prior to the client interview.',
-            createdAt: '40 mins ago',
-            likesCount: 21,
-            dislikesCount: 0,
-            likedByMe: true,
-            dislikedByMe: false,
-            replyingToAuthorName: 'Asim Khan',
-          }
-        ]
-      }
-    ]
+    reportsCount: 0,
   },
-
-  // 3. EXCLUSIVE FOGSLY RESEARCH COMPENSATION POLL
   {
-    id: 'post-fogsly-poll',
-    communityId: 'fogsly-universal',
-    author: {
-      id: 'fogsly-research',
-      name: 'Fogsly Research & Intelligence',
-      role: 'Official Market Research & Compensation Index',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
-      verified: true,
-      bio: 'Publishing authoritative compensation benchmarks, market trends, and talent migration data for South Asian tech.',
-      company: 'Fogsly Research Lab',
-      location: 'Pakistan',
-    },
-    type: 'poll',
-    title: 'Fogsly Compensation Benchmark: 2026 Transparent Software Engineer Salaries in Pakistan (Remote vs Hybrid vs Local)',
-    content: `As part of the annual Fogsly Tech Benchmark Report, we are collecting anonymous, transparent compensation data across Pakistan's developer community.
-
-Whether you work for a local software house, a VC-backed startup, or hold direct international client retainers — cast your honest vote to help junior and senior engineers benchmark their market worth accurately in 2026.`,
-    tags: ['FogslyExclusive', 'Poll', 'SalaryBenchmark', 'RemoteUSD', 'Transparency'],
-    createdAt: '3 hours ago',
-    status: 'approved',
-    isFogslyExclusive: true,
-    fogslyBadgeText: 'FOGSLY RESEARCH • 2026 COMPENSATION BENCHMARK',
-    viewsCount: 6890,
-    likesCount: 412,
-    dislikesCount: 5,
-    likedByMe: true,
-    dislikedByMe: false,
-    savedByMe: true,
-    pollData: {
-      totalVotes: 864,
-      userVotedOptionId: 'opt-sal-usd',
-      options: [
-        { id: 'opt-sal-usd', text: '$3,500+/mo (Direct International Retainer / US Client)', votes: 348 },
-        { id: 'opt-sal-tier1', text: 'PKR 400k – 800k/mo (Senior / Lead in Top Local Tier-1)', votes: 262 },
-        { id: 'opt-sal-mid', text: 'PKR 180k – 380k/mo (Mid-Level Full-Stack Developer)', votes: 174 },
-        { id: 'opt-sal-entry', text: 'Under PKR 160k/mo (Junior / Associate / Trainee)', votes: 80 },
-      ]
-    },
-    commentsCount: 2,
-    comments: [
-      {
-        id: 'comm-poll-sal-1',
-        postId: 'post-fogsly-poll',
-        author: {
-          id: 'user-hamza-tariq',
-          name: 'Hamza Tariq',
-          role: 'Staff Engineer & International Consultant',
-          avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
-          verified: true,
-        },
-        content: 'Seeing the $3,500+ tier at over 40% of responses shows how rapidly Pakistani engineers have adopted international direct consulting. Two years ago this would have been under 10%.',
-        createdAt: '2 hours ago',
-        likesCount: 37,
-        dislikesCount: 0,
-        likedByMe: true,
-        dislikedByMe: false,
-        replies: [
-          {
-            id: 'rep-poll-sal-1-1',
-            commentId: 'comm-poll-sal-1',
-            author: {
-              id: 'fogsly-research',
-              name: 'Fogsly Research & Intelligence',
-              role: 'Official Market Research & Compensation Index',
-              avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
-              verified: true,
-            },
-            content: 'Spot on Hamza. The complete 30-page Fogsly Salary Whitepaper with role breakdowns, tax structures, and tech stack demand will be published free for all verified community members next week.',
-            createdAt: '1 hour ago',
-            likesCount: 25,
-            dislikesCount: 0,
-            likedByMe: false,
-            dislikedByMe: false,
-            replyingToAuthorName: 'Hamza Tariq',
-          }
-        ]
-      }
-    ]
-  },
-
-  // 4. EXCLUSIVE FOGSLY COMMUNITY REWARDS 3.0
-  {
-    id: 'post-fogsly-rewards',
-    communityId: 'fogsly-universal',
-    author: {
-      id: 'fogsly-official',
-      name: 'Fogsly Leadership Desk',
-      role: 'Platform Engineering & Community Governance',
-      avatar: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=200&auto=format&fit=crop&q=80',
-      verified: true,
-      bio: 'Rewarding technical excellence, verified code reviews, and architectural problem solving.',
-      company: 'Fogsly Ecosystem',
-      location: 'Pakistan',
-    },
-    type: 'announcement',
-    title: 'Fogsly Contributor Program: Earn Reputation Badges & Priority Escrow Placement for Technical Answers',
-    content: `To incentivize deep architectural discussions over superficial questions, we have activated Community Rewards 3.0 across all active discussions:
-
-HOW REWARDS WORK:
-• Verified Answer Bounty: Earn 50 FOG Points when your solution is upvoted or marked helpful by the thread creator.
-• Architectural Writeup Grant: Earn 200 FOG Points for in-depth case studies with benchmark latency stats or code snippets.
-• Author Tipping: Tip fellow builders 25 FOG Points directly from any post using the "Tip FOG" button.
-
-FOG Points can be redeemed for verified job application boosts, free portfolio reviews, and hackathon VIP passes. Start answering questions and building your professional reputation today!`,
-    tags: ['FogslyExclusive', 'FOGCoins', 'Rewards', 'Reputation', 'CommunityUpdate'],
-    createdAt: '4 hours ago',
-    status: 'approved',
-    isFogslyExclusive: true,
-    fogslyBadgeText: 'FOGSLY CONTRIBUTOR PROGRAM • REPUTATION & REWARDS',
-    viewsCount: 3260,
-    likesCount: 210,
-    dislikesCount: 1,
-    likedByMe: false,
-    dislikedByMe: false,
-    savedByMe: false,
-    commentsCount: 1,
-    comments: [
-      {
-        id: 'comm-rew-1',
-        postId: 'post-fogsly-rewards',
-        author: {
-          id: 'user-zainab-dev',
-          name: 'Zainab Ahmed',
-          role: 'Junior Frontend Developer',
-          avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80',
-        },
-        content: 'Love this mechanism! It gives everyone real motivation to provide thoughtful, well-researched answers instead of one-liners.',
-        createdAt: '3 hours ago',
-        likesCount: 15,
-        dislikesCount: 0,
-        likedByMe: true,
-        dislikedByMe: false,
-        replies: []
-      }
-    ]
-  },
-
-  // 5. HIGH-SIGNAL FREELANCING DISCUSSION
-  {
-    id: 'post-freelance-1',
-    communityId: 'fogsly-universal',
-    author: {
-      id: 'user-hamza-tariq',
-      name: 'Hamza Tariq',
-      role: 'Staff Engineer & International Consultant ($120k+ ARR)',
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
-      verified: true,
-      bio: 'Helping Pakistani engineers transition from low-ticket Upwork bidding to $4k–$8k/month direct US/EU client retainers.',
-      company: 'Independent Consultant',
-      location: 'Lahore, Pakistan',
-    },
+    id: 'post-tech-stack-2026',
+    authorId: 'user-ali-hassan',
+    author: SEED_COMMUNITY_MEMBERS[1],
     type: 'discussion',
-    title: 'How I transitioned from $15/hr Upwork gigs to $5,000/month direct international retainers',
-    content: `A lot of junior and mid-level devs in Pakistan get stuck in the Upwork proposal rat-race competing on price against thousands of bidders.
-
-Here are the 4 changes that transformed my client acquisition:
-
-1. Specializing in an expensive business bottleneck: Instead of saying "I build React websites", I framed myself as "I build high-conversion Next.js e-commerce storefronts that load in under 1 second and integrate with Stripe".
-2. Building public proof-of-work: I published 2 deep-dive case studies on LinkedIn breaking down real client architecture, latency fixes, and database indexing.
-3. Offering monthly async maintenance retainers: After delivering a project, always offer a $1k–$2k/mo retainer for bug fixes, performance monitoring, and weekly feature increments.
-4. Setting up a seamless payment pipeline: Using modern inward banking rails with zero payment friction for US clients.
-
-Stop competing on hourly rates. Price by the business value of the outcome. Happy to answer any questions in the thread!`,
-    tags: ['Freelancing', 'RemoteWork', 'CareerGrowth', 'Nextjs', 'Consulting'],
-    createdAt: '5 hours ago',
+    title: 'Building resilient full-stack TypeScript projects for real-world production teams',
+    content:
+      'Strong fundamentals in clean API contracts, schema validation, and responsive UI architecture matter far more than chasing every new framework. We attached our Senior Full-Stack AI Engineer role below for builders ready to work on production agent systems — what core engineering habits made the biggest impact on your work this year?',
+    category: 'Technology',
+    keywords: ['architecture', 'typescript', 'ai engineering'],
+    tags: ['programming', 'technology', 'career'],
+    mentions: [{ userId: 'user-zainab-tariq', username: 'zainabtariq', displayName: 'Zainab Tariq' }],
+    media: [],
+    attachments: [
+      {
+        id: 'att-job-1',
+        sourceModule: 'fog-jobs',
+        sourceEntityId: 'job-1',
+        entitySubtype: 'job',
+        attachedAt: HOURS_AGO(11),
+      },
+    ],
     status: 'approved',
-    viewsCount: 2940,
-    likesCount: 248,
-    dislikesCount: 3,
-    likedByMe: false,
-    dislikedByMe: false,
-    savedByMe: true,
+    createdAt: HOURS_AGO(11),
+    updatedAt: HOURS_AGO(11),
+    publishedAt: HOURS_AGO(11),
+    viewsCount: 384,
+    sharesCount: 14,
+    bookmarksCount: 32,
+    commentsCount: 3,
+    reactionCounts: { like: 19, love: 4, celebrate: 3, helpful: 15, interesting: 9 },
+    userReactions: {
+      'user-sana-khan': 'like',
+      'user-zainab-tariq': 'interesting',
+    },
+    reportsCount: 0,
+  },
+  {
+    id: 'post-community-poll-track',
+    authorId: 'user-bilal-raza',
+    author: SEED_COMMUNITY_MEMBERS[3],
+    type: 'poll',
+    title: 'Which opportunity track are you focusing on most this quarter on FOGSLY?',
+    content:
+      'Vote below so community mentors and organizers can plan upcoming workshops, Q&A sessions, and peer portfolio reviews around what matters most to you.',
+    category: 'Career',
+    keywords: ['community poll', 'opportunities'],
+    tags: ['career', 'freelancing', 'programming'],
+    mentions: [],
+    media: [],
+    attachments: [],
+    poll: {
+      question: 'Primary focus for the next 90 days',
+      allowMultiple: false,
+      closesAt: DAYS_AHEAD(6),
+      totalVotes: 46,
+      options: [
+        {
+          id: 'opt-1',
+          text: 'Remote Full-Stack & AI Engineering Jobs',
+          votesCount: 19,
+          voterIds: ['user-ali-hassan', 'user-sana-khan', 'user-zainab-tariq'],
+        },
+        {
+          id: 'opt-2',
+          text: 'High-Value Freelance Client Retainers',
+          votesCount: 14,
+          voterIds: ['user-ayesha-malik', 'user-hira-naeem'],
+        },
+        {
+          id: 'opt-3',
+          text: 'Hackathons, Workshops & Live Build Sprints',
+          votesCount: 8,
+          voterIds: ['user-danish-khalid'],
+        },
+        {
+          id: 'opt-4',
+          text: 'UI/UX Design Systems & Case Studies',
+          votesCount: 5,
+          voterIds: [],
+        },
+      ],
+    },
+    status: 'approved',
+    createdAt: HOURS_AGO(5),
+    updatedAt: HOURS_AGO(5),
+    publishedAt: HOURS_AGO(5),
+    viewsCount: 292,
+    sharesCount: 7,
+    bookmarksCount: 11,
     commentsCount: 2,
-    comments: [
-      {
-        id: 'comm-fl-1',
-        postId: 'post-freelance-1',
-        author: {
-          id: 'user-zainab-dev',
-          name: 'Zainab Ahmed',
-          role: 'Junior Frontend Developer',
-          avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80',
-        },
-        content: 'How did you land your very first retainer client when you had no public testimonials yet? Did you offer a trial period?',
-        createdAt: '4 hours ago',
-        likesCount: 14,
-        dislikesCount: 0,
-        likedByMe: false,
-        dislikedByMe: false,
-        replies: [
-          {
-            id: 'rep-fl-1-1',
-            commentId: 'comm-fl-1',
-            author: {
-              id: 'user-hamza-tariq',
-              name: 'Hamza Tariq',
-              role: 'Staff Engineer & International Consultant',
-              avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
-              verified: true,
-            },
-            content: 'Great question Zainab. For my first client, I did a 2-week paid pilot with clear milestones. Once they saw the speed and communication, converting to a monthly retainer was natural.',
-            createdAt: '3 hours ago',
-            likesCount: 19,
-            dislikesCount: 0,
-            likedByMe: true,
-            dislikedByMe: false,
-            replyingToAuthorName: 'Zainab Ahmed',
-          }
-        ]
-      }
-    ]
-  },
-
-  // 6. TECHNICAL ARCHITECTURAL QUESTION
-  {
-    id: 'post-q-arch',
-    communityId: 'fogsly-universal',
-    author: {
-      id: 'user-ayesha-lead',
-      name: 'Ayesha Siddiqui',
-      role: 'Principal Software Architect',
-      avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
-      verified: true,
-      bio: 'Building enterprise cloud architectures. Tech speaker at DevFest Karachi.',
-      company: 'ScalePoint Tech',
-      location: 'Karachi, Pakistan',
+    reactionCounts: { like: 14, love: 2, celebrate: 3, helpful: 7, interesting: 9 },
+    userReactions: {
+      'user-ali-hassan': 'interesting',
+      'user-ayesha-malik': 'like',
     },
-    type: 'question',
-    title: 'Server Actions vs Route Handlers: How are production teams structuring Next.js 15 enterprise APIs?',
-    content: `We are refactoring an enterprise healthcare portal with over 50,000 daily active users to Next.js 15.
-
-Some of our senior engineers prefer standard Route Handlers (/api/*) with standard REST semantics, swagger documentation, and rate limiting middleware. Others are arguing to migrate all mutations directly to Server Actions for zero-boilerplate RPC calls.
-
-For those running Next.js 15 at scale in production:
-1. Do you use Server Actions for all database mutations, or keep REST endpoints for third-party integrations?
-2. How do you handle schema validation (Zod) and telemetry in Server Actions?`,
-    tags: ['Nextjs15', 'SystemDesign', 'Architecture', 'TypeScript', 'BestPractices'],
-    createdAt: '6 hours ago',
+    reportsCount: 0,
+  },
+  {
+    id: 'post-ai-agents-production',
+    authorId: 'user-zainab-tariq',
+    author: SEED_COMMUNITY_MEMBERS[5],
+    type: 'knowledge_sharing',
+    title: '5 hard lessons from deploying RAG & tool-calling AI agents to 50k+ weekly users',
+    content:
+      'Most prototype demos fail in production not because of the LLM prompt, but because of missing evaluation harnesses, unbounded retry loops, and slow retrieval chunking.\n\nWhat actually moved our accuracy from 68% to 94%:\n• Hybrid BM25 + semantic reranking before synthesis\n• Deterministic JSON schema guards on every tool call\n• Automated regression datasets built from real user failures',
+    category: 'AI',
+    keywords: ['rag', 'llm agents', 'mlops'],
+    tags: ['ai', 'programming', 'technology'],
+    mentions: [{ userId: 'user-ali-hassan', username: 'alihassan', displayName: 'Ali Hassan' }],
+    media: [
+      {
+        id: 'media-ai-1',
+        url: 'https://images.unsplash.com/photo-1555949963-aa79dcee981c?w=900&auto=format&fit=crop&q=80',
+        name: 'ai-evals-architecture.jpg',
+        mimeType: 'image/jpeg',
+      },
+    ],
+    attachments: [],
     status: 'approved',
-    viewsCount: 2150,
-    likesCount: 132,
-    dislikesCount: 2,
-    likedByMe: false,
-    dislikedByMe: false,
-    savedByMe: false,
+    createdAt: HOURS_AGO(14),
+    updatedAt: HOURS_AGO(14),
+    publishedAt: HOURS_AGO(14),
+    viewsCount: 512,
+    sharesCount: 28,
+    bookmarksCount: 61,
+    commentsCount: 3,
+    reactionCounts: { like: 34, love: 9, celebrate: 7, helpful: 42, interesting: 18 },
+    userReactions: {
+      'user-bilal-raza': 'helpful',
+      'user-hamza-farooq': 'interesting',
+    },
+    reportsCount: 0,
+  },
+  {
+    id: 'post-design-systems-discussion',
+    authorId: 'user-ayesha-malik',
+    author: SEED_COMMUNITY_MEMBERS[2],
+    type: 'discussion',
+    title: 'Design tokens vs speed: How do FinTech teams keep UI craft crisp without slowing sprints?',
+    content:
+      'We are hiring a Lead Product & Systems Designer at FinScale Global right now and keep seeing portfolios with gorgeous Dribbble shots that fall apart on dense tables and error states. How do your design and frontend teams align on tokens, accessibility, and spacing math?',
+    category: 'Design',
+    keywords: ['design systems', 'figma', 'fintech'],
+    tags: ['design', 'uiux', 'career'],
+    mentions: [{ userId: 'user-hira-naeem', username: 'hiranaeem', displayName: 'Hira Naeem' }],
+    media: [],
+    attachments: [
+      {
+        id: 'att-job-2',
+        sourceModule: 'fog-jobs',
+        sourceEntityId: 'job-2',
+        entitySubtype: 'job',
+        attachedAt: HOURS_AGO(18),
+      },
+    ],
+    status: 'approved',
+    createdAt: HOURS_AGO(18),
+    updatedAt: HOURS_AGO(18),
+    publishedAt: HOURS_AGO(18),
+    viewsCount: 267,
+    sharesCount: 8,
+    bookmarksCount: 21,
     commentsCount: 2,
-    comments: [
-      {
-        id: 'comm-arch-1',
-        postId: 'post-q-arch',
-        author: {
-          id: 'fogsly-official',
-          name: 'Fogsly Core Team',
-          role: 'Official Platform Architecture & Ecosystem',
-          avatar: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=200&auto=format&fit=crop&q=80',
-          verified: true,
-        },
-        content: 'At Fogsly, our internal rule of thumb: Use Server Actions for all direct user interactions within the application (form submits, optimistic updates, auth state changes). Reserve standard Route Handlers for webhooks (Stripe, GitHub), mobile app endpoints, and public developer APIs. This keeps internal code type-safe while providing standard HTTP interfaces for external consumers.',
-        createdAt: '5 hours ago',
-        likesCount: 38,
-        dislikesCount: 0,
-        likedByMe: true,
-        dislikedByMe: false,
-        replies: []
-      }
-    ]
+    reactionCounts: { like: 16, love: 4, celebrate: 2, helpful: 12, interesting: 7 },
+    userReactions: {
+      'user-hira-naeem': 'helpful',
+    },
+    reportsCount: 0,
   },
-
-  // 7. NETWORKING COLLABORATION REQUEST
   {
-    id: 'post-net-collab',
-    communityId: 'fogsly-universal',
-    author: {
-      id: 'user-bilal-khan',
-      name: 'Bilal Khan',
-      role: 'Founder & Tech Lead',
-      avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&auto=format&fit=crop&q=80',
-      verified: true,
-      bio: 'Ex-Careem Senior Engineer building an automated logistics dispatch platform.',
-      company: 'LogiFlow Labs',
-      location: 'Islamabad, Pakistan',
-    },
-    type: 'networking',
-    title: 'Looking for a Senior Rust / Go Backend Co-founder for an AI-Native Logistics Engine',
-    content: `We have secured seed commitments from angel investors in Dubai and Pakistan for an AI route optimization and freight dispatch platform.
-
-We are looking for a technical co-founder to lead low-latency microservices, routing graph algorithms, and real-time fleet telemetry. Equity: 15%–25% + competitive founder stipend upon closing.
-
-If you have experience in distributed systems, high-concurrency message queues (Kafka/RabbitMQ), and cloud deployment — let's connect!`,
-    tags: ['CoFounder', 'Rust', 'Golang', 'Startups', 'Logistics', 'Equity'],
-    createdAt: '7 hours ago',
+    id: 'post-startup-pricing-update',
+    authorId: 'user-hamza-farooq',
+    author: SEED_COMMUNITY_MEMBERS[6],
+    type: 'general_update',
+    title: 'Milestone: HyperFlow crossed 400 paying remote agencies this month!',
+    content:
+      'Sharing a transparent update for fellow founders on FOGSLY: switching from a $15/mo hobby tier to value-based team plans ($79/mo) actually increased our trial-to-paid conversion by 1.8x because serious buyers trusted the roadmap and onboarding support.',
+    category: 'Startups',
+    keywords: ['saas milestone', 'b2b pricing', 'bootstrapping'],
+    tags: ['startups', 'business', 'entrepreneurship'],
+    mentions: [],
+    media: [],
+    attachments: [],
     status: 'approved',
-    viewsCount: 1680,
-    likesCount: 88,
-    dislikesCount: 1,
-    likedByMe: false,
-    dislikedByMe: false,
-    savedByMe: false,
-    networkingData: {
-      role: 'Technical Co-founder (Rust/Go)',
-      skills: ['Rust', 'Golang', 'Kafka', 'System Design', 'PostgreSQL'],
-      lookingFor: 'Senior Backend Architect with 5+ years experience in distributed systems',
-      offering: '15%–25% Equity + Founder stipend + Leadership role',
-      location: 'Islamabad (Hybrid) or Remote (PK)',
+    createdAt: HOURS_AGO(22),
+    updatedAt: HOURS_AGO(22),
+    publishedAt: HOURS_AGO(22),
+    viewsCount: 319,
+    sharesCount: 11,
+    bookmarksCount: 19,
+    commentsCount: 2,
+    reactionCounts: { like: 28, love: 8, celebrate: 21, helpful: 9, interesting: 6 },
+    userReactions: {
+      'user-maham-siddiqui': 'celebrate',
+      'user-ali-hassan': 'celebrate',
     },
-    commentsCount: 1,
-    comments: [
-      {
-        id: 'comm-net-1',
-        postId: 'post-net-collab',
-        author: {
-          id: 'user-daniyal',
-          name: 'Daniyal Sheikh',
-          role: 'Top-Rated Plus Agency Founder',
-          avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-          verified: true,
-        },
-        content: 'Sent you a direct connection request Bilal. I have an ex-colleague who built dispatch engines for delivery fleets in Singapore and is currently based in Islamabad.',
-        createdAt: '6 hours ago',
-        likesCount: 9,
-        dislikesCount: 0,
-        likedByMe: false,
-        dislikedByMe: false,
-        replies: []
-      }
-    ]
+    reportsCount: 0,
   },
-
-  // 8. EXCLUSIVE FOGSLY TECH SUMMIT EVENT
   {
-    id: 'post-event-summit',
-    communityId: 'fogsly-universal',
-    author: {
-      id: 'fogsly-events',
-      name: 'Fogsly Events Desk',
-      role: 'Hackathons, AMAs & National Summits',
-      avatar: 'https://images.unsplash.com/photo-1511578314322-379afb476865?w=200&auto=format&fit=crop&q=80',
-      verified: true,
-      bio: 'Organizing Pakistan’s largest verified engineering conferences and developer hackathons.',
-      company: 'Fogsly Community',
-      location: 'National',
-    },
-    type: 'event',
-    title: '👑 [FOGSLY EXCLUSIVE EVENT] AI Agents & Cloud Architecture Summit 2026 ($5,000 Hackathon Prize Pool)',
-    content: `Join 500+ builders, CTOs, and international keynote speakers for the premier technical conference in Pakistan:
-
-🎙️ SESSIONS & KEYNOTES:
-• Autonomous AI Agent Workflows with LangGraph & Multi-model Routing
-• Zero-Downtime Migration of Multi-Tenant PostgreSQL Databases
-• Scaling Remote Agency Revenue from $10k to $100k Monthly ARR
-• Live 48-Hour Hackathon with $5,000 in cash prizes & investor judging
-
-Free admission for verified Fogsly community members. RSVP now to reserve your entry pass and hackathon team slot!`,
-    tags: ['FogslyExclusive', 'TechEvent', 'Hackathon', 'AIAgents', 'Islamabad'],
-    createdAt: '8 hours ago',
-    status: 'approved',
-    isFogslyExclusive: true,
-    fogslyBadgeText: '🏆 FOGSLY EXCLUSIVE • NATIONAL SUMMIT & HACKATHON',
-    viewsCount: 3890,
-    likesCount: 224,
-    dislikesCount: 1,
-    likedByMe: true,
-    dislikedByMe: false,
-    savedByMe: true,
-    eventData: {
-      title: 'AI Agents & Cloud Architecture Summit 2026',
-      location: 'Islamabad Tech Arena & Live Global Stream',
-      date: 'Saturday, November 14, 2026',
-      time: '09:00 AM – 06:00 PM PKT',
-      organizer: 'Fogsly Engineering Ecosystem',
-      targetEventId: 'event-summit-2026',
-      description: 'Pakistan premier conference on scalable software engineering, AI agents, and global career opportunities.',
-    },
-    commentsCount: 1,
-    comments: [
-      {
-        id: 'comm-event-1',
-        postId: 'post-event-summit',
-        author: {
-          id: 'user-maria-ux',
-          name: 'Maria Sohail',
-          role: 'Principal Product Designer',
-          avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80',
-          verified: true,
-        },
-        content: 'Will there be dedicated virtual breakout rooms for attendees joining remotely from Karachi and Lahore?',
-        createdAt: '7 hours ago',
-        likesCount: 12,
-        dislikesCount: 0,
-        likedByMe: false,
-        dislikedByMe: false,
-        replies: [
-          {
-            id: 'rep-event-1-1',
-            commentId: 'comm-event-1',
-            author: {
-              id: 'fogsly-events',
-              name: 'Fogsly Events Desk',
-              role: 'Hackathons, AMAs & National Summits',
-              avatar: 'https://images.unsplash.com/photo-1511578314322-379afb476865?w=200&auto=format&fit=crop&q=80',
-              verified: true,
-            },
-            content: 'Yes! High-bandwidth Discord and Zoom interactive stages will run in parallel with live Q&A for remote participants.',
-            createdAt: '6 hours ago',
-            likesCount: 16,
-            dislikesCount: 0,
-            likedByMe: true,
-            dislikedByMe: false,
-            replyingToAuthorName: 'Maria Sohail',
-          }
-        ]
-      }
-    ]
-  }
-];
-
-export const INITIAL_PENDING_POSTS: CommunityPost[] = [
-  {
-    id: 'post-pending-1',
-    communityId: 'fogsly-universal',
-    author: {
-      id: 'user-newbie-1',
-      name: 'Raza Ali',
-      role: 'Junior Web Developer',
-      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
-      verified: false,
-      location: 'Rawalpindi, Pakistan',
-    },
+    id: 'post-web3-audit-question',
+    authorId: 'user-usman-qureshi',
+    author: SEED_COMMUNITY_MEMBERS[8],
     type: 'question',
-    title: 'How should I start learning Docker and CI/CD for deploying Next.js apps?',
-    content: 'I have 6 months of React experience and want to understand containerization and automated deployments using GitHub Actions. What are the best resources and common traps?',
-    tags: ['DevOps', 'Docker', 'Nextjs', 'CICD'],
-    createdAt: '15 mins ago',
-    status: 'pending',
-    likesCount: 0,
-    dislikesCount: 0,
-    viewsCount: 12,
+    title: 'What invariants do you test first when auditing programmatic escrow smart contracts?',
+    content:
+      'For smart contract builders and security researchers here: beyond classic re-entrancy and access control checks, what stateful fuzzing invariants have caught the subtlest edge cases in multi-currency settlement vaults?',
+    category: 'Technology',
+    keywords: ['smart contracts', 'security audit', 'foundry'],
+    tags: ['programming', 'technology', 'web3'],
+    mentions: [],
+    media: [],
+    attachments: [],
+    status: 'approved',
+    createdAt: HOURS_AGO(28),
+    updatedAt: HOURS_AGO(28),
+    publishedAt: HOURS_AGO(28),
+    viewsCount: 198,
+    sharesCount: 5,
+    bookmarksCount: 17,
+    commentsCount: 1,
+    reactionCounts: { like: 11, love: 1, celebrate: 2, helpful: 9, interesting: 8 },
+    userReactions: {},
+    reportsCount: 0,
+  },
+  {
+    id: 'post-campus-societies-discussion',
+    authorId: 'user-mariam-zahid',
+    author: SEED_COMMUNITY_MEMBERS[11],
+    type: 'discussion',
+    title: 'Meet student builders & tech societies in Karachi at Societies Fair ’26',
+    content:
+      'For university students looking for peer hackathons, mentorship circles, and campus leadership opportunities this fall — Societies Fair ’26 is bringing together 30+ student clubs and industry mentors. Drop a comment if you’re attending or hosting a booth!',
+    category: 'Education',
+    keywords: ['university', 'karachi', 'student communities'],
+    tags: ['education', 'networking', 'career'],
+    mentions: [{ userId: 'user-sana-khan', username: 'sanakhan', displayName: 'Sana Khan' }],
+    media: [],
+    attachments: [
+      {
+        id: 'att-event-1',
+        sourceModule: 'events',
+        sourceEntityId: 'event-1',
+        entitySubtype: 'event',
+        attachedAt: HOURS_AGO(32),
+      },
+    ],
+    status: 'approved',
+    createdAt: HOURS_AGO(32),
+    updatedAt: HOURS_AGO(32),
+    publishedAt: HOURS_AGO(32),
+    viewsCount: 244,
+    sharesCount: 12,
+    bookmarksCount: 16,
+    commentsCount: 1,
+    reactionCounts: { like: 17, love: 6, celebrate: 4, helpful: 8, interesting: 3 },
+    userReactions: {},
+    reportsCount: 0,
+  },
+  {
+    id: 'post-fogsly-official-welcome',
+    authorId: 'user-fogsly-official',
+    author: SEED_COMMUNITY_MEMBERS[4],
+    type: 'announcement',
+    title: 'Welcome to FOGSLY Community: Verified Discussions, Nested Threads & Member Recognition',
+    content:
+      'FOGSLY Community connects builders, learners, freelancers, and hiring teams across one trusted workspace. Attach live Fog Jobs or Events directly inside Discussion threads, build nested technical conversations, and earn verified Top People trust ratings.\n\nAll member posts pass through quick moderation review so signal stays high and spam stays out.',
+    category: 'Networking',
+    keywords: ['fogsly', 'guidelines', 'verified opportunities'],
+    tags: ['fogsly', 'networking', 'community'],
+    mentions: [],
+    media: [],
+    attachments: [],
+    isOfficialAnnouncement: true,
+    status: 'approved',
+    createdAt: HOURS_AGO(48),
+    updatedAt: HOURS_AGO(48),
+    publishedAt: HOURS_AGO(48),
+    viewsCount: 680,
+    sharesCount: 24,
+    bookmarksCount: 39,
+    commentsCount: 2,
+    reactionCounts: { like: 42, love: 15, celebrate: 18, helpful: 19, interesting: 7 },
+    userReactions: {},
+    reportsCount: 0,
+  },
+  {
+    id: 'post-poll-remote-async',
+    authorId: 'user-maham-siddiqui',
+    author: SEED_COMMUNITY_MEMBERS[7],
+    type: 'poll',
+    title: 'What is the biggest bottleneck when applying to international remote roles?',
+    content:
+      'Gathering honest insights for our upcoming Career Clinic on FOGSLY so recruiters and mentors can focus on what actually blocks qualified talent.',
+    category: 'Marketing',
+    keywords: ['remote hiring', 'career clinic'],
+    tags: ['career', 'freelancing', 'networking'],
+    mentions: [],
+    media: [],
+    attachments: [],
+    poll: {
+      question: 'Biggest remote job search bottleneck',
+      allowMultiple: true,
+      closesAt: DAYS_AHEAD(10),
+      totalVotes: 38,
+      options: [
+        { id: 'r-1', text: 'Getting past initial ATS / portfolio screening', votesCount: 16, voterIds: ['user-sana-khan'] },
+        { id: 'r-2', text: 'Time-zone overlap & async communication expectations', votesCount: 9, voterIds: [] },
+        { id: 'r-3', text: 'Salary negotiation & international payment setup', votesCount: 13, voterIds: ['user-danish-khalid'] },
+      ],
+    },
+    status: 'approved',
+    createdAt: HOURS_AGO(36),
+    updatedAt: HOURS_AGO(36),
+    publishedAt: HOURS_AGO(36),
+    viewsCount: 274,
+    sharesCount: 6,
+    bookmarksCount: 14,
     commentsCount: 0,
-    comments: [],
-  }
-];
-
-export const INITIAL_SUGGESTED_CONNECTIONS: CommunityConnection[] = [
+    reactionCounts: { like: 15, love: 2, celebrate: 1, helpful: 11, interesting: 8 },
+    userReactions: {},
+    reportsCount: 0,
+  },
+  // Pending member submissions ready in Admin Console moderation queue
   {
-    id: 'conn-1',
-    userId: 'user-hamza-tariq',
-    name: 'Hamza Tariq',
-    role: 'Staff Engineer & International Consultant',
-    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
-    skills: ['Next.js', 'React', 'GraphQL', 'Stripe', 'Remote Consulting'],
-    bio: 'Helping senior engineers win international client contracts with high-trust engineering.',
-    location: 'Lahore, Pakistan',
-    status: 'connected',
+    id: 'post-pending-mobile-offline',
+    authorId: 'user-danish-khalid',
+    author: SEED_COMMUNITY_MEMBERS[10],
+    type: 'knowledge_sharing',
+    title: 'Offline-first SQLite & optimistic sync patterns in React Native',
+    content:
+      'Sharing our lightweight queue architecture for keeping mobile field workers productive on patchy 3G networks without losing unsaved form submissions.',
+    category: 'Programming',
+    keywords: ['react native', 'offline sync', 'mobile'],
+    tags: ['programming', 'mobile', 'technology'],
+    mentions: [],
+    media: [],
+    attachments: [],
+    status: 'pending',
+    createdAt: HOURS_AGO(2),
+    updatedAt: HOURS_AGO(2),
+    viewsCount: 1,
+    sharesCount: 0,
+    bookmarksCount: 0,
+    commentsCount: 0,
+    reactionCounts: { like: 0, love: 0, celebrate: 0, helpful: 0, interesting: 0 },
+    userReactions: {},
+    reportsCount: 0,
   },
   {
-    id: 'conn-2',
-    userId: 'user-ayesha-lead',
-    name: 'Ayesha Siddiqui',
-    role: 'Principal Software Architect',
-    avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
-    skills: ['System Design', 'Microservices', 'PostgreSQL', 'Distributed Systems'],
-    bio: 'Architecting high-concurrency cloud systems and mentoring tech leads in Pakistan.',
-    location: 'Karachi, Pakistan',
-    status: 'suggested',
-  },
-  {
-    id: 'conn-3',
-    userId: 'user-daniyal',
-    name: 'Daniyal Sheikh',
-    role: 'Top-Rated Plus Agency Founder',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-    skills: ['Agency Scaling', 'B2B Sales', 'UI/UX', 'Product Strategy'],
-    bio: 'Scaled custom software development studio from 2 to 45 engineers.',
-    location: 'Islamabad, Pakistan',
-    status: 'suggested',
-  },
-  {
-    id: 'conn-4',
-    userId: 'user-maria-ux',
-    name: 'Maria Sohail',
-    role: 'Principal Product Designer',
-    avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80',
-    skills: ['Figma', 'Design Systems', 'Design Tokens', 'Tailwind CSS'],
-    bio: 'Crafting pixel-perfect human experiences for SaaS and fintech products.',
-    location: 'Lahore, Pakistan',
-    status: 'connected',
-  },
-];
-
-export const INITIAL_NOTIFICATIONS: CommunityNotification[] = [
-  {
-    id: 'notif-1',
-    title: 'Fogsly Vetted Roles Live',
-    message: '15 new vetted $3,500–$7,500/mo remote contracts have been released.',
-    timestamp: '15 mins ago',
-    read: false,
-    type: 'opportunity',
-    targetPostId: 'post-fogsly-jobs',
-  },
-  {
-    id: 'notif-2',
-    title: 'Your comment received 42 upvotes',
-    message: 'Daniyal Sheikh and 41 others upvoted your response in the Fogsly Grant thread.',
-    timestamp: '35 mins ago',
-    read: false,
-    type: 'approval',
-    targetPostId: 'post-fogsly-grant',
-  },
-  {
-    id: 'notif-3',
-    title: 'Networking Request Accepted',
-    message: 'Hamza Tariq accepted your professional connection request.',
-    timestamp: '2 hours ago',
-    read: true,
-    type: 'connection',
+    id: 'post-pending-ux-checklist',
+    authorId: 'user-hira-naeem',
+    author: SEED_COMMUNITY_MEMBERS[9],
+    type: 'question',
+    title: 'Best lightweight tools for running 5-participant remote usability tests?',
+    content:
+      'Looking for recommendations that work smoothly on low-bandwidth connections for participants across Tier-2 cities without heavy browser plugins.',
+    category: 'Design',
+    keywords: ['usability testing', 'ux research'],
+    tags: ['design', 'freelancing', 'research'],
+    mentions: [],
+    media: [],
+    attachments: [],
+    status: 'pending',
+    createdAt: HOURS_AGO(1),
+    updatedAt: HOURS_AGO(1),
+    viewsCount: 1,
+    sharesCount: 0,
+    bookmarksCount: 0,
+    commentsCount: 0,
+    reactionCounts: { like: 0, love: 0, celebrate: 0, helpful: 0, interesting: 0 },
+    userReactions: {},
+    reportsCount: 0,
   },
 ];
 
-// v5 storage keys to load updated professional posts
-const LOCAL_STORAGE_KEY_POSTS = 'fogsly_community_posts_v5';
-const LOCAL_STORAGE_KEY_PENDING = 'fogsly_community_pending_posts_v5';
-const LOCAL_STORAGE_KEY_CONNECTIONS = 'fogsly_community_connections_v5';
-const LOCAL_STORAGE_KEY_NOTIFICATIONS = 'fogsly_community_notifications_v5';
+export const SEED_COMMUNITY_COMMENTS: CommunityComment[] = [
+  // Multi-level nested thread on Sana's portfolio question
+  {
+    id: 'cmt-sana-1',
+    postId: 'post-sana-portfolio',
+    parentCommentId: null,
+    authorId: 'user-bilal-raza',
+    author: SEED_COMMUNITY_MEMBERS[3],
+    content:
+      "For me, starting with small, real-world problems worked really well — like a simple to-do app, weather app, or a personal website. The key was to finish and deploy them, even if they're small.",
+    mentions: [],
+    createdAt: HOURS_AGO(3.5),
+    likesCount: 6,
+    likedByUserIds: ['user-sana-khan', 'user-ali-hassan'],
+  },
+  {
+    id: 'cmt-sana-1-r1',
+    postId: 'post-sana-portfolio',
+    parentCommentId: 'cmt-sana-1',
+    authorId: 'user-sana-khan',
+    author: SEED_COMMUNITY_MEMBERS[0],
+    content:
+      "@bilalraza That’s super helpful, thanks! Did you deploy them on Vercel or Netlify, and did you write case studies alongside the GitHub repos?",
+    mentions: [{ userId: 'user-bilal-raza', username: 'bilalraza', displayName: 'Bilal Raza' }],
+    createdAt: HOURS_AGO(3),
+    likesCount: 3,
+    likedByUserIds: ['user-bilal-raza'],
+  },
+  {
+    id: 'cmt-sana-1-r1-r1',
+    postId: 'post-sana-portfolio',
+    parentCommentId: 'cmt-sana-1-r1',
+    authorId: 'user-bilal-raza',
+    author: SEED_COMMUNITY_MEMBERS[3],
+    content:
+      '@sanakhan Vercel for Next.js projects, plus a crisp 4-line README showing the problem, screenshots, and live link — recruiters check the live URL in the first 10 seconds!',
+    mentions: [{ userId: 'user-sana-khan', username: 'sanakhan', displayName: 'Sana Khan' }],
+    createdAt: HOURS_AGO(2.2),
+    likesCount: 5,
+    likedByUserIds: ['user-sana-khan', 'user-ayesha-malik'],
+  },
+  {
+    id: 'cmt-sana-2',
+    postId: 'post-sana-portfolio',
+    parentCommentId: null,
+    authorId: 'user-ayesha-malik',
+    author: SEED_COMMUNITY_MEMBERS[2],
+    content:
+      'Pick 1 problem you personally faced on campus (timetable clutter, society event tracking, or expense splitting) and polish the UX end-to-end. Depth beats 10 unfinished clones every time.',
+    mentions: [],
+    createdAt: HOURS_AGO(1.8),
+    likesCount: 8,
+    likedByUserIds: ['user-sana-khan', 'user-ali-hassan'],
+  },
 
-export function getStoredPosts(): CommunityPost[] {
-  if (typeof window === 'undefined') return INITIAL_COMMUNITY_POSTS;
-  try {
-    const saved = localStorage.getItem(LOCAL_STORAGE_KEY_POSTS);
-    if (!saved) {
-      localStorage.setItem(LOCAL_STORAGE_KEY_POSTS, JSON.stringify(INITIAL_COMMUNITY_POSTS));
-      return INITIAL_COMMUNITY_POSTS;
-    }
-    const parsed = JSON.parse(saved);
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      localStorage.setItem(LOCAL_STORAGE_KEY_POSTS, JSON.stringify(INITIAL_COMMUNITY_POSTS));
-      return INITIAL_COMMUNITY_POSTS;
-    }
-    // Sanitize and ensure viewsCount, dislikesCount, isFogslyExclusive and comments replies are properly initialized
-    const sanitized: CommunityPost[] = parsed.map((p: any, idx: number) => {
-      const initialMatch = INITIAL_COMMUNITY_POSTS.find(init => init.id === p.id);
-      return {
-        ...p,
-        isFogslyExclusive: typeof p.isFogslyExclusive === 'boolean'
-          ? p.isFogslyExclusive
-          : (initialMatch?.isFogslyExclusive || p.author?.id?.includes('fogsly') || false),
-        fogslyBadgeText: p.fogslyBadgeText || initialMatch?.fogslyBadgeText,
-        viewsCount: typeof p.viewsCount === 'number' 
-          ? p.viewsCount 
-          : (initialMatch?.viewsCount || Math.max(350, (p.likesCount || 10) * 14 + (idx + 1) * 85)),
-        dislikesCount: typeof p.dislikesCount === 'number' 
-          ? p.dislikesCount 
-          : (initialMatch?.dislikesCount || 0),
-        dislikedByMe: typeof p.dislikedByMe === 'boolean' ? p.dislikedByMe : false,
-        comments: (p.comments || []).map((c: any) => ({
-          ...c,
-          likesCount: typeof c.likesCount === 'number' ? c.likesCount : 0,
-          dislikesCount: typeof c.dislikesCount === 'number' ? c.dislikesCount : 0,
-          likedByMe: typeof c.likedByMe === 'boolean' ? c.likedByMe : false,
-          dislikedByMe: typeof c.dislikedByMe === 'boolean' ? c.dislikedByMe : false,
-          replies: (c.replies || []).map((r: any) => ({
-            ...r,
-            likesCount: typeof r.likesCount === 'number' ? r.likesCount : 0,
-            dislikesCount: typeof r.dislikesCount === 'number' ? r.dislikesCount : 0,
-            likedByMe: typeof r.likedByMe === 'boolean' ? r.likedByMe : false,
-            dislikedByMe: typeof r.dislikedByMe === 'boolean' ? r.dislikedByMe : false,
-          }))
-        }))
-      };
-    });
-    return sanitized;
-  } catch (err) {
-    console.error('Error loading community posts:', err);
-    return INITIAL_COMMUNITY_POSTS;
-  }
+  // Nested thread on Ayesha's retainers post
+  {
+    id: 'cmt-retainer-1',
+    postId: 'post-freelancing-retainers',
+    parentCommentId: null,
+    authorId: 'user-ali-hassan',
+    author: SEED_COMMUNITY_MEMBERS[1],
+    content:
+      'Fixed-scope Month 1 deliverables followed by an advisory roadmap is the cleanest way to earn client trust early.',
+    mentions: [],
+    createdAt: HOURS_AGO(6),
+    likesCount: 7,
+    likedByUserIds: ['user-ayesha-malik', 'user-hamza-farooq'],
+  },
+  {
+    id: 'cmt-retainer-1-r1',
+    postId: 'post-freelancing-retainers',
+    parentCommentId: 'cmt-retainer-1',
+    authorId: 'user-ayesha-malik',
+    author: SEED_COMMUNITY_MEMBERS[2],
+    content:
+      '@alihassan Exactly — once the first sprint ships ahead of expectations, pitching the ongoing retainer becomes a natural next step rather than a cold sale.',
+    mentions: [{ userId: 'user-ali-hassan', username: 'alihassan', displayName: 'Ali Hassan' }],
+    createdAt: HOURS_AGO(5.1),
+    likesCount: 4,
+    likedByUserIds: ['user-ali-hassan'],
+  },
+  {
+    id: 'cmt-retainer-2',
+    postId: 'post-freelancing-retainers',
+    parentCommentId: null,
+    authorId: 'user-hira-naeem',
+    author: SEED_COMMUNITY_MEMBERS[9],
+    content:
+      'Weekly async Loom summaries saved me from endless status meetings and doubled my client renewal rate this year.',
+    mentions: [],
+    createdAt: HOURS_AGO(4.4),
+    likesCount: 5,
+    likedByUserIds: ['user-ayesha-malik'],
+  },
+
+  // Nested thread on Ali's TypeScript architecture post
+  {
+    id: 'cmt-tech-1',
+    postId: 'post-tech-stack-2026',
+    parentCommentId: null,
+    authorId: 'user-bilal-raza',
+    author: SEED_COMMUNITY_MEMBERS[3],
+    content:
+      'End-to-end type safety with strict Zod validation at API boundaries saved our team hours of silent runtime bugs every week.',
+    mentions: [],
+    createdAt: HOURS_AGO(9.5),
+    likesCount: 6,
+    likedByUserIds: ['user-ali-hassan', 'user-zainab-tariq'],
+  },
+  {
+    id: 'cmt-tech-1-r1',
+    postId: 'post-tech-stack-2026',
+    parentCommentId: 'cmt-tech-1',
+    authorId: 'user-zainab-tariq',
+    author: SEED_COMMUNITY_MEMBERS[5],
+    content:
+      '@bilalraza Pair that with structured error codes from FastAPI/Next route handlers and frontend retry UX becomes effortless.',
+    mentions: [{ userId: 'user-bilal-raza', username: 'bilalraza', displayName: 'Bilal Raza' }],
+    createdAt: HOURS_AGO(8.8),
+    likesCount: 4,
+    likedByUserIds: ['user-bilal-raza'],
+  },
+  {
+    id: 'cmt-tech-2',
+    postId: 'post-tech-stack-2026',
+    parentCommentId: null,
+    authorId: 'user-danish-khalid',
+    author: SEED_COMMUNITY_MEMBERS[10],
+    content:
+      'Just checked out the Senior Full-Stack AI Engineer listing attached here — great to see clear salary ranges and tech stack details upfront.',
+    mentions: [],
+    createdAt: HOURS_AGO(7.2),
+    likesCount: 2,
+    likedByUserIds: ['user-ali-hassan'],
+  },
+
+  // Nested thread on Zainab's AI agents post
+  {
+    id: 'cmt-ai-1',
+    postId: 'post-ai-agents-production',
+    parentCommentId: null,
+    authorId: 'user-ali-hassan',
+    author: SEED_COMMUNITY_MEMBERS[1],
+    content:
+      'Hybrid retrieval + automated evals on real edge cases is the exact difference between a toy notebook and a product customers trust.',
+    mentions: [],
+    createdAt: HOURS_AGO(12),
+    likesCount: 9,
+    likedByUserIds: ['user-zainab-tariq'],
+  },
+  {
+    id: 'cmt-ai-1-r1',
+    postId: 'post-ai-agents-production',
+    parentCommentId: 'cmt-ai-1',
+    authorId: 'user-zainab-tariq',
+    author: SEED_COMMUNITY_MEMBERS[5],
+    content:
+      '@alihassan 100%! Every time a user flags a bad citation, we turn that exact query into a permanent golden eval test case.',
+    mentions: [{ userId: 'user-ali-hassan', username: 'alihassan', displayName: 'Ali Hassan' }],
+    createdAt: HOURS_AGO(11),
+    likesCount: 5,
+    likedByUserIds: ['user-ali-hassan'],
+  },
+  {
+    id: 'cmt-ai-2',
+    postId: 'post-ai-agents-production',
+    parentCommentId: null,
+    authorId: 'user-mariam-zahid',
+    author: SEED_COMMUNITY_MEMBERS[11],
+    content:
+      'Bookmarked this breakdown for my applied ML seminar students — really clean checklist.',
+    mentions: [],
+    createdAt: HOURS_AGO(9),
+    likesCount: 3,
+    likedByUserIds: [],
+  },
+
+  // Comments on remaining posts
+  {
+    id: 'cmt-poll-1',
+    postId: 'post-community-poll-track',
+    parentCommentId: null,
+    authorId: 'user-ayesha-malik',
+    author: SEED_COMMUNITY_MEMBERS[2],
+    content: 'Excited to see strong interest in retainers — happy to run a live proposal teardown session next week!',
+    mentions: [],
+    createdAt: HOURS_AGO(4),
+    likesCount: 5,
+    likedByUserIds: ['user-bilal-raza'],
+  },
+  {
+    id: 'cmt-poll-2',
+    postId: 'post-community-poll-track',
+    parentCommentId: 'cmt-poll-1',
+    authorId: 'user-bilal-raza',
+    author: SEED_COMMUNITY_MEMBERS[3],
+    content: '@ayeshamalik Count me in! Let’s co-host a portfolio + proposal review sprint.',
+    mentions: [{ userId: 'user-ayesha-malik', username: 'ayeshamalik', displayName: 'Ayesha Malik' }],
+    createdAt: HOURS_AGO(3.4),
+    likesCount: 3,
+    likedByUserIds: ['user-ayesha-malik'],
+  },
+  {
+    id: 'cmt-design-1',
+    postId: 'post-design-systems-discussion',
+    parentCommentId: null,
+    authorId: 'user-hira-naeem',
+    author: SEED_COMMUNITY_MEMBERS[9],
+    content: 'Pairing semantic Figma variables directly with Tailwind CSS scales eliminates 80% of design-dev QA friction.',
+    mentions: [],
+    createdAt: HOURS_AGO(15),
+    likesCount: 6,
+    likedByUserIds: ['user-ayesha-malik'],
+  },
+  {
+    id: 'cmt-design-2',
+    postId: 'post-design-systems-discussion',
+    parentCommentId: null,
+    authorId: 'user-ali-hassan',
+    author: SEED_COMMUNITY_MEMBERS[1],
+    content: 'Showing empty, loading, and error states in a case study instantly puts a designer in the top 5% of applicants.',
+    mentions: [],
+    createdAt: HOURS_AGO(13),
+    likesCount: 7,
+    likedByUserIds: ['user-ayesha-malik', 'user-hira-naeem'],
+  },
+  {
+    id: 'cmt-startup-1',
+    postId: 'post-startup-pricing-update',
+    parentCommentId: null,
+    authorId: 'user-maham-siddiqui',
+    author: SEED_COMMUNITY_MEMBERS[7],
+    content: 'Huge congrats Hamza! Higher-intent positioning transformed our demo call quality too.',
+    mentions: [],
+    createdAt: HOURS_AGO(19),
+    likesCount: 4,
+    likedByUserIds: ['user-hamza-farooq'],
+  },
+  {
+    id: 'cmt-startup-2',
+    postId: 'post-startup-pricing-update',
+    parentCommentId: null,
+    authorId: 'user-ali-hassan',
+    author: SEED_COMMUNITY_MEMBERS[1],
+    content: 'Well earned milestone! Clear B2B value beats race-to-the-bottom pricing every time.',
+    mentions: [],
+    createdAt: HOURS_AGO(17),
+    likesCount: 5,
+    likedByUserIds: ['user-hamza-farooq'],
+  },
+  {
+    id: 'cmt-web3-1',
+    postId: 'post-web3-audit-question',
+    parentCommentId: null,
+    authorId: 'user-ali-hassan',
+    author: SEED_COMMUNITY_MEMBERS[1],
+    content: 'Always invariant-test that total sum of user escrow balances never exceeds contract vault reserves after partial releases.',
+    mentions: [],
+    createdAt: HOURS_AGO(25),
+    likesCount: 4,
+    likedByUserIds: ['user-usman-qureshi'],
+  },
+  {
+    id: 'cmt-fair-1',
+    postId: 'post-campus-societies-discussion',
+    parentCommentId: null,
+    authorId: 'user-sana-khan',
+    author: SEED_COMMUNITY_MEMBERS[0],
+    content: 'Just registered on FOGSLY Events! Looking forward to meeting student dev clubs there.',
+    mentions: [],
+    createdAt: HOURS_AGO(29),
+    likesCount: 5,
+    likedByUserIds: ['user-mariam-zahid'],
+  },
+  {
+    id: 'cmt-welcome-1',
+    postId: 'post-fogsly-official-welcome',
+    parentCommentId: null,
+    authorId: 'user-ayesha-malik',
+    author: SEED_COMMUNITY_MEMBERS[2],
+    content: 'Excited to link our upcoming design & freelancing workshops directly into Community threads.',
+    mentions: [],
+    createdAt: HOURS_AGO(42),
+    likesCount: 9,
+    likedByUserIds: ['user-fogsly-official'],
+  },
+  {
+    id: 'cmt-welcome-1-r1',
+    postId: 'post-fogsly-official-welcome',
+    parentCommentId: 'cmt-welcome-1',
+    authorId: 'user-fogsly-official',
+    author: SEED_COMMUNITY_MEMBERS[4],
+    content: '@ayeshamalik Thank you! Keeping Fog Jobs and Events linked directly inside discussions helps members take immediate action.',
+    mentions: [{ userId: 'user-ayesha-malik', username: 'ayeshamalik', displayName: 'Ayesha Malik' }],
+    createdAt: HOURS_AGO(40),
+    likesCount: 6,
+    likedByUserIds: ['user-ayesha-malik'],
+  },
+];
+
+// Credible initial opportunity ratings with verified interaction provenance for Top People ranking
+export const SEED_OPPORTUNITY_RATINGS: OpportunityRating[] = [
+  {
+    id: 'job_job-1_user-bilal-raza',
+    entityType: 'job',
+    sourceModule: 'fog-jobs',
+    entityId: 'job-1',
+    entityTitle: 'Senior Full-Stack AI Engineer',
+    entityCategory: 'Technology',
+    providerId: 'user-ali-hassan',
+    providerName: 'Ali Hassan',
+    providerAvatar: SEED_COMMUNITY_MEMBERS[1].avatar,
+    reviewerId: 'user-bilal-raza',
+    reviewerName: 'Bilal Raza',
+    reviewerAvatar: SEED_COMMUNITY_MEMBERS[3].avatar,
+    stars: 5,
+    reviewText: 'Clear interview scope, transparent compensation range, and fast technical feedback within 48 hours.',
+    verifiedInteraction: true,
+    interactionEvidence: 'Verified Fog Jobs application record',
+    status: 'active',
+    createdAt: HOURS_AGO(48),
+    updatedAt: HOURS_AGO(48),
+  },
+  {
+    id: 'job_job-1_user-sana-khan',
+    entityType: 'job',
+    sourceModule: 'fog-jobs',
+    entityId: 'job-1',
+    entityTitle: 'Senior Full-Stack AI Engineer',
+    entityCategory: 'Technology',
+    providerId: 'user-ali-hassan',
+    providerName: 'Ali Hassan',
+    providerAvatar: SEED_COMMUNITY_MEMBERS[1].avatar,
+    reviewerId: 'user-sana-khan',
+    reviewerName: 'Sana Khan',
+    reviewerAvatar: SEED_COMMUNITY_MEMBERS[0].avatar,
+    stars: 5,
+    reviewText: 'Helpful mentorship and transparent engineering rubric.',
+    verifiedInteraction: true,
+    interactionEvidence: 'Verified Fog Jobs interaction',
+    status: 'active',
+    createdAt: HOURS_AGO(72),
+    updatedAt: HOURS_AGO(72),
+  },
+  {
+    id: 'job_job-2_user-bilal-raza',
+    entityType: 'job',
+    sourceModule: 'fog-jobs',
+    entityId: 'job-2',
+    entityTitle: 'Lead Product & Systems Designer',
+    entityCategory: 'Design',
+    providerId: 'user-ayesha-malik',
+    providerName: 'Ayesha Malik',
+    providerAvatar: SEED_COMMUNITY_MEMBERS[2].avatar,
+    reviewerId: 'user-bilal-raza',
+    reviewerName: 'Bilal Raza',
+    reviewerAvatar: SEED_COMMUNITY_MEMBERS[3].avatar,
+    stars: 5,
+    reviewText: 'Detailed design-system expectations upfront and respectful portfolio review.',
+    verifiedInteraction: true,
+    interactionEvidence: 'Verified Fog Jobs application record',
+    status: 'active',
+    createdAt: HOURS_AGO(60),
+    updatedAt: HOURS_AGO(60),
+  },
+  {
+    id: 'job_job-2_user-ali-hassan',
+    entityType: 'job',
+    sourceModule: 'fog-jobs',
+    entityId: 'job-2',
+    entityTitle: 'Lead Product & Systems Designer',
+    entityCategory: 'Design',
+    providerId: 'user-ayesha-malik',
+    providerName: 'Ayesha Malik',
+    providerAvatar: SEED_COMMUNITY_MEMBERS[2].avatar,
+    reviewerId: 'user-ali-hassan',
+    reviewerName: 'Ali Hassan',
+    reviewerAvatar: SEED_COMMUNITY_MEMBERS[1].avatar,
+    stars: 5,
+    reviewText: 'Great leadership and constructive product feedback.',
+    verifiedInteraction: true,
+    interactionEvidence: 'Verified Fog Jobs interaction',
+    status: 'active',
+    createdAt: HOURS_AGO(80),
+    updatedAt: HOURS_AGO(80),
+  },
+  {
+    id: 'event_event-1_user-ali-hassan',
+    entityType: 'event',
+    sourceModule: 'events',
+    entityId: 'event-1',
+    entityTitle: "Societies Fair '26",
+    entityCategory: 'Education',
+    providerId: 'user-bilal-raza',
+    providerName: 'Bilal Raza',
+    providerAvatar: SEED_COMMUNITY_MEMBERS[3].avatar,
+    reviewerId: 'user-ali-hassan',
+    reviewerName: 'Ali Hassan',
+    reviewerAvatar: SEED_COMMUNITY_MEMBERS[1].avatar,
+    stars: 5,
+    reviewText: 'Practical deployment advice and clear technical walkthroughs for students.',
+    verifiedInteraction: true,
+    interactionEvidence: 'Verified FOGSLY Event registration',
+    status: 'active',
+    createdAt: HOURS_AGO(36),
+    updatedAt: HOURS_AGO(36),
+  },
+  {
+    id: 'event_event-1_user-sana-khan',
+    entityType: 'event',
+    sourceModule: 'events',
+    entityId: 'event-1',
+    entityTitle: "Societies Fair '26",
+    entityCategory: 'Education',
+    providerId: 'user-bilal-raza',
+    providerName: 'Bilal Raza',
+    providerAvatar: SEED_COMMUNITY_MEMBERS[3].avatar,
+    reviewerId: 'user-sana-khan',
+    reviewerName: 'Sana Khan',
+    reviewerAvatar: SEED_COMMUNITY_MEMBERS[0].avatar,
+    stars: 5,
+    reviewText: 'Really actionable guidance on shipping beginner projects cleanly.',
+    verifiedInteraction: true,
+    interactionEvidence: 'Verified FOGSLY Event registration',
+    status: 'active',
+    createdAt: HOURS_AGO(52),
+    updatedAt: HOURS_AGO(52),
+  },
+  {
+    id: 'job_job-1_user-hamza-farooq',
+    entityType: 'job',
+    sourceModule: 'fog-jobs',
+    entityId: 'job-1',
+    entityTitle: 'Senior Full-Stack AI Engineer',
+    entityCategory: 'AI',
+    providerId: 'user-zainab-tariq',
+    providerName: 'Zainab Tariq',
+    providerAvatar: SEED_COMMUNITY_MEMBERS[5].avatar,
+    reviewerId: 'user-hamza-farooq',
+    reviewerName: 'Hamza Farooq',
+    reviewerAvatar: SEED_COMMUNITY_MEMBERS[6].avatar,
+    stars: 5,
+    reviewText: 'Top-tier technical mentorship on LLM evaluations and production RAG architecture.',
+    verifiedInteraction: true,
+    interactionEvidence: 'Verified Fog Jobs technical interview',
+    status: 'active',
+    createdAt: HOURS_AGO(40),
+    updatedAt: HOURS_AGO(40),
+  },
+  {
+    id: 'job_job-4_user-ayesha-malik',
+    entityType: 'job',
+    sourceModule: 'fog-jobs',
+    entityId: 'job-4',
+    entityTitle: 'Head of Growth & Performance Marketing',
+    entityCategory: 'Startups',
+    providerId: 'user-hamza-farooq',
+    providerName: 'Hamza Farooq',
+    providerAvatar: SEED_COMMUNITY_MEMBERS[6].avatar,
+    reviewerId: 'user-ayesha-malik',
+    reviewerName: 'Ayesha Malik',
+    reviewerAvatar: SEED_COMMUNITY_MEMBERS[2].avatar,
+    stars: 5,
+    reviewText: 'Transparent founder team with realistic KPIs and smooth remote collaboration.',
+    verifiedInteraction: true,
+    interactionEvidence: 'Verified Fog Jobs advisory record',
+    status: 'active',
+    createdAt: HOURS_AGO(45),
+    updatedAt: HOURS_AGO(45),
+  },
+  {
+    id: 'job_job-3_user-ali-hassan',
+    entityType: 'job',
+    sourceModule: 'fog-jobs',
+    entityId: 'job-3',
+    entityTitle: 'Core Protocol & Smart Contract Architect',
+    entityCategory: 'Technology',
+    providerId: 'user-usman-qureshi',
+    providerName: 'Usman Qureshi',
+    providerAvatar: SEED_COMMUNITY_MEMBERS[8].avatar,
+    reviewerId: 'user-ali-hassan',
+    reviewerName: 'Ali Hassan',
+    reviewerAvatar: SEED_COMMUNITY_MEMBERS[1].avatar,
+    stars: 5,
+    reviewText: 'Thorough smart contract audit notes and crystal-clear security documentation.',
+    verifiedInteraction: true,
+    interactionEvidence: 'Verified Fog Jobs milestone',
+    status: 'active',
+    createdAt: HOURS_AGO(64),
+    updatedAt: HOURS_AGO(64),
+  },
+];
+
+/**
+ * Generates realistic, rich per-member demonstration collections (Posted posts, Drafts, Pending Review,
+ * Saved posts, Follows, Network Connections + Requests, Multi-turn Messages, and Notifications)
+ * bound cleanly to the active member ID so every tab works out of the box.
+ */
+export function buildMemberSeedEcosystem(memberId: string, memberAuthor?: CommunityAuthor) {
+  const author: CommunityAuthor = memberAuthor || {
+    id: memberId,
+    username: 'you',
+    name: 'You',
+    headline: 'Community member',
+    role: 'user',
+    avatar: 'https://api.dicebear.com/9.x/initials/svg?seed=Y&backgroundColor=081440&textColor=ffffff',
+    verified: false,
+    moderationStatus: 'active',
+    connectionPrivacy: 'everyone',
+    isCurrentUser: true,
+  };
+
+  const ownPosts: CommunityPost[] = [
+    {
+      id: `post-own-approved-1-${memberId}`,
+      authorId: memberId,
+      author,
+      type: 'discussion',
+      title: 'How I structure side-project sprints to finish and ship within two weekends',
+      content:
+        'Whenever a side project drags past week three, scope creep usually kills momentum. My rule now is locking v1 to 3 core screens, shipping a working preview on Sunday night, and sharing early feedback in FOGSLY Community before polishing.',
+      category: 'Programming',
+      keywords: ['side projects', 'shipping', 'product scope'],
+      tags: ['programming', 'career', 'productivity'],
+      mentions: [],
+      media: [],
+      attachments: [],
+      status: 'approved',
+      createdAt: HOURS_AGO(26),
+      updatedAt: HOURS_AGO(25),
+      publishedAt: HOURS_AGO(25),
+      viewsCount: 164,
+      sharesCount: 4,
+      bookmarksCount: 14,
+      commentsCount: 1,
+      reactionCounts: { like: 11, love: 3, celebrate: 4, helpful: 9, interesting: 2 },
+      userReactions: { 'user-ali-hassan': 'helpful', 'user-bilal-raza': 'celebrate' },
+      reportsCount: 0,
+    },
+    {
+      id: `post-own-approved-2-${memberId}`,
+      authorId: memberId,
+      author: { ...author },
+      type: 'question',
+      title: 'Best approach for writing cold outreach messages to hiring managers on FOGSLY?',
+      content:
+        'When reaching out after applying to a Fog Job, do hiring managers prefer a 3-sentence summary with a live demo link, or a deeper breakdown of relevant project outcomes?',
+      category: 'Career',
+      keywords: ['job search', 'outreach', 'hiring'],
+      tags: ['career', 'networking', 'jobs'],
+      mentions: [],
+      media: [],
+      attachments: [],
+      status: 'approved',
+      createdAt: HOURS_AGO(54),
+      updatedAt: HOURS_AGO(52),
+      publishedAt: HOURS_AGO(52),
+      viewsCount: 212,
+      sharesCount: 5,
+      bookmarksCount: 18,
+      commentsCount: 1,
+      reactionCounts: { like: 9, love: 1, celebrate: 0, helpful: 12, interesting: 3 },
+      userReactions: { 'user-ayesha-malik': 'helpful' },
+      reportsCount: 0,
+    },
+    {
+      id: `post-own-draft-1-${memberId}`,
+      authorId: memberId,
+      author,
+      type: 'knowledge_sharing',
+      title: 'Draft: Checklist before applying to remote full-stack contracts',
+      content:
+        'Working notes for my upcoming post:\n1. Clean README with live preview + architecture diagram\n2. Short 90-second Loom walkthrough\n3. Clear timezone overlap & async communication setup...',
+      category: 'Freelancing',
+      keywords: ['remote work', 'checklist', 'contracts'],
+      tags: ['freelancing', 'career'],
+      mentions: [],
+      media: [],
+      attachments: [],
+      status: 'draft',
+      createdAt: HOURS_AGO(9),
+      updatedAt: HOURS_AGO(8),
+      viewsCount: 0,
+      sharesCount: 0,
+      bookmarksCount: 0,
+      commentsCount: 0,
+      reactionCounts: { like: 0, love: 0, celebrate: 0, helpful: 0, interesting: 0 },
+      userReactions: {},
+      reportsCount: 0,
+    },
+    {
+      id: `post-own-draft-2-${memberId}`,
+      authorId: memberId,
+      author,
+      type: 'poll',
+      title: 'Draft Poll: Preferred weekend workshop time for live code reviews?',
+      content: 'Gathering input before scheduling our peer review meetup.',
+      category: 'Networking',
+      keywords: ['workshop', 'code review'],
+      tags: ['networking', 'programming'],
+      mentions: [],
+      media: [],
+      attachments: [],
+      poll: {
+        question: 'Best weekend slot (PKT)?',
+        allowMultiple: false,
+        closesAt: DAYS_AHEAD(7),
+        totalVotes: 0,
+        options: [
+          { id: 'd-1', text: 'Saturday 4:00 PM PKT', votesCount: 0, voterIds: [] },
+          { id: 'd-2', text: 'Sunday 7:00 PM PKT', votesCount: 0, voterIds: [] },
+        ],
+      },
+      status: 'draft',
+      createdAt: HOURS_AGO(30),
+      updatedAt: HOURS_AGO(29),
+      viewsCount: 0,
+      sharesCount: 0,
+      bookmarksCount: 0,
+      commentsCount: 0,
+      reactionCounts: { like: 0, love: 0, celebrate: 0, helpful: 0, interesting: 0 },
+      userReactions: {},
+      reportsCount: 0,
+    },
+  ];
+
+  const ownComments: CommunityComment[] = [
+    {
+      id: `cmt-own-1-${memberId}`,
+      postId: `post-own-approved-1-${memberId}`,
+      parentCommentId: null,
+      authorId: 'user-ali-hassan',
+      author: SEED_COMMUNITY_MEMBERS[1],
+      content: 'Two-weekend scope discipline is underrated. Getting real feedback on Monday morning keeps the project alive!',
+      mentions: [],
+      createdAt: HOURS_AGO(20),
+      likesCount: 4,
+      likedByUserIds: ['user-bilal-raza'],
+    },
+    {
+      id: `cmt-own-2-${memberId}`,
+      postId: `post-own-approved-2-${memberId}`,
+      parentCommentId: null,
+      authorId: 'user-ayesha-malik',
+      author: SEED_COMMUNITY_MEMBERS[2],
+      content: '3 crisp sentences + 1 live proof link almost always beats a long cover letter.',
+      mentions: [],
+      createdAt: HOURS_AGO(46),
+      likesCount: 5,
+      likedByUserIds: ['user-ali-hassan'],
+    },
+  ];
+
+  const follows: CommunityFollow[] = [
+    { id: `${memberId}_user-ali-hassan`, followerId: memberId, followingId: 'user-ali-hassan', createdAt: HOURS_AGO(90) },
+    { id: `${memberId}_user-ayesha-malik`, followerId: memberId, followingId: 'user-ayesha-malik', createdAt: HOURS_AGO(85) },
+    { id: `${memberId}_user-bilal-raza`, followerId: memberId, followingId: 'user-bilal-raza', createdAt: HOURS_AGO(72) },
+    { id: `${memberId}_user-zainab-tariq`, followerId: memberId, followingId: 'user-zainab-tariq', createdAt: HOURS_AGO(60) },
+    { id: `${memberId}_user-hamza-farooq`, followerId: memberId, followingId: 'user-hamza-farooq', createdAt: HOURS_AGO(45) },
+    { id: `${memberId}_user-fogsly-official`, followerId: memberId, followingId: 'user-fogsly-official', createdAt: HOURS_AGO(96) },
+  ];
+
+  const connections: CommunityConnectionRecord[] = [
+    // Accepted connections
+    {
+      id: `conn-${memberId}-ali`,
+      senderId: memberId,
+      receiverId: 'user-ali-hassan',
+      status: 'accepted',
+      note: 'Would love to stay connected around Next.js & AI engineering!',
+      createdAt: HOURS_AGO(80),
+      updatedAt: HOURS_AGO(76),
+    },
+    {
+      id: `conn-${memberId}-ayesha`,
+      senderId: 'user-ayesha-malik',
+      receiverId: memberId,
+      status: 'accepted',
+      note: 'Great insights on product & freelancing threads!',
+      createdAt: HOURS_AGO(70),
+      updatedAt: HOURS_AGO(68),
+    },
+    {
+      id: `conn-${memberId}-bilal`,
+      senderId: memberId,
+      receiverId: 'user-bilal-raza',
+      status: 'accepted',
+      note: 'Connecting from FOGSLY dev community.',
+      createdAt: HOURS_AGO(60),
+      updatedAt: HOURS_AGO(58),
+    },
+    {
+      id: `conn-${memberId}-zainab`,
+      senderId: 'user-zainab-tariq',
+      receiverId: memberId,
+      status: 'accepted',
+      note: 'Happy to share RAG & MLOps resources anytime.',
+      createdAt: HOURS_AGO(48),
+      updatedAt: HOURS_AGO(44),
+    },
+    {
+      id: `conn-${memberId}-sana`,
+      senderId: memberId,
+      receiverId: 'user-sana-khan',
+      status: 'accepted',
+      createdAt: HOURS_AGO(36),
+      updatedAt: HOURS_AGO(35),
+    },
+    // Incoming requests awaiting Accept / Decline
+    {
+      id: `conn-req-hamza-${memberId}`,
+      senderId: 'user-hamza-farooq',
+      receiverId: memberId,
+      status: 'pending',
+      note: 'Hi! Saw your side-project sprint thread — would love to connect with fellow builders.',
+      createdAt: HOURS_AGO(5),
+      updatedAt: HOURS_AGO(5),
+    },
+    {
+      id: `conn-req-mariam-${memberId}`,
+      senderId: 'user-mariam-zahid',
+      receiverId: memberId,
+      status: 'pending',
+      note: 'Connecting regarding upcoming campus mentorship & AI career clinics.',
+      createdAt: HOURS_AGO(12),
+      updatedAt: HOURS_AGO(12),
+    },
+    {
+      id: `conn-req-usman-${memberId}`,
+      senderId: 'user-usman-qureshi',
+      receiverId: memberId,
+      status: 'pending',
+      note: 'Let’s connect! Always happy to review security or escrow architecture.',
+      createdAt: HOURS_AGO(20),
+      updatedAt: HOURS_AGO(20),
+    },
+    // Sent pending request
+    {
+      id: `conn-sent-hira-${memberId}`,
+      senderId: memberId,
+      receiverId: 'user-hira-naeem',
+      status: 'pending',
+      note: 'Loved your UX usability feedback!',
+      createdAt: HOURS_AGO(15),
+      updatedAt: HOURS_AGO(15),
+    },
+  ];
+
+  const convId = (otherId: string) => [memberId, otherId].sort().join('__');
+
+  const conversations: CommunityConversation[] = [
+    {
+      id: convId('user-ali-hassan'),
+      participantIds: [memberId, 'user-ali-hassan'].sort() as [string, string],
+      lastMessageText: 'Whenever you push the portfolio demo, drop the link here and I’ll review it tonight.',
+      lastMessageAt: HOURS_AGO(1.5),
+      lastSenderId: 'user-ali-hassan',
+      unreadByUserId: { [memberId]: 1, 'user-ali-hassan': 0 },
+      createdAt: HOURS_AGO(40),
+    },
+    {
+      id: convId('user-ayesha-malik'),
+      participantIds: [memberId, 'user-ayesha-malik'].sort() as [string, string],
+      lastMessageText: 'Sent over the retainer sprint template we discussed in the thread!',
+      lastMessageAt: HOURS_AGO(4.2),
+      lastSenderId: 'user-ayesha-malik',
+      unreadByUserId: { [memberId]: 1, 'user-ayesha-malik': 0 },
+      createdAt: HOURS_AGO(35),
+    },
+    {
+      id: convId('user-bilal-raza'),
+      participantIds: [memberId, 'user-bilal-raza'].sort() as [string, string],
+      lastMessageText: 'Sounds good — let’s sync after Saturday’s workshop.',
+      lastMessageAt: HOURS_AGO(16),
+      lastSenderId: memberId,
+      unreadByUserId: { [memberId]: 0, 'user-bilal-raza': 0 },
+      createdAt: HOURS_AGO(30),
+    },
+    {
+      id: convId('user-zainab-tariq'),
+      participantIds: [memberId, 'user-zainab-tariq'].sort() as [string, string],
+      lastMessageText: 'Here is the RAG eval breakdown I just published on FOGSLY.',
+      lastMessageAt: HOURS_AGO(13),
+      lastSenderId: 'user-zainab-tariq',
+      unreadByUserId: { [memberId]: 0, 'user-zainab-tariq': 0 },
+      createdAt: HOURS_AGO(24),
+    },
+  ];
+
+  const messages: CommunityMessage[] = [
+    {
+      id: `msg-ali-1-${memberId}`,
+      conversationId: convId('user-ali-hassan'),
+      senderId: memberId,
+      receiverId: 'user-ali-hassan',
+      text: 'Hey Ali! Thanks for the feedback on my two-weekend shipping approach.',
+      readAt: HOURS_AGO(38),
+      createdAt: HOURS_AGO(39),
+    },
+    {
+      id: `msg-ali-2-${memberId}`,
+      conversationId: convId('user-ali-hassan'),
+      senderId: 'user-ali-hassan',
+      receiverId: memberId,
+      text: 'Anytime! Are you planning to apply for the Senior Full-Stack AI Engineer role at Nexus AI Labs?',
+      readAt: HOURS_AGO(20),
+      createdAt: HOURS_AGO(21),
+    },
+    {
+      id: `msg-ali-3-${memberId}`,
+      conversationId: convId('user-ali-hassan'),
+      senderId: memberId,
+      receiverId: 'user-ali-hassan',
+      text: 'Yes, polishing my TypeScript + agent workflow repo this week before submitting!',
+      readAt: HOURS_AGO(5),
+      createdAt: HOURS_AGO(6),
+    },
+    {
+      id: `msg-ali-4-${memberId}`,
+      conversationId: convId('user-ali-hassan'),
+      senderId: 'user-ali-hassan',
+      receiverId: memberId,
+      text: 'Whenever you push the portfolio demo, drop the link here and I’ll review it tonight.',
+      readAt: null,
+      createdAt: HOURS_AGO(1.5),
+    },
+    {
+      id: `msg-ayesha-1-${memberId}`,
+      conversationId: convId('user-ayesha-malik'),
+      senderId: memberId,
+      receiverId: 'user-ayesha-malik',
+      text: 'Hi Ayesha, your retainer post really clarified how to structure Month 1 deliverables.',
+      readAt: HOURS_AGO(10),
+      createdAt: HOURS_AGO(11),
+    },
+    {
+      id: `msg-ayesha-2-${memberId}`,
+      conversationId: convId('user-ayesha-malik'),
+      senderId: 'user-ayesha-malik',
+      receiverId: memberId,
+      text: 'Sent over the retainer sprint template we discussed in the thread!',
+      sharedPostId: 'post-freelancing-retainers',
+      readAt: null,
+      createdAt: HOURS_AGO(4.2),
+    },
+    {
+      id: `msg-bilal-1-${memberId}`,
+      conversationId: convId('user-bilal-raza'),
+      senderId: 'user-bilal-raza',
+      receiverId: memberId,
+      text: 'Hey! Are you joining the weekend peer code-review sprint?',
+      readAt: HOURS_AGO(17),
+      createdAt: HOURS_AGO(18),
+    },
+    {
+      id: `msg-bilal-2-${memberId}`,
+      conversationId: convId('user-bilal-raza'),
+      senderId: memberId,
+      receiverId: 'user-bilal-raza',
+      text: 'Sounds good — let’s sync after Saturday’s workshop.',
+      readAt: HOURS_AGO(16),
+      createdAt: HOURS_AGO(16),
+    },
+    {
+      id: `msg-zainab-1-${memberId}`,
+      conversationId: convId('user-zainab-tariq'),
+      senderId: 'user-zainab-tariq',
+      receiverId: memberId,
+      text: 'Here is the RAG eval breakdown I just published on FOGSLY.',
+      sharedPostId: 'post-ai-agents-production',
+      readAt: HOURS_AGO(12),
+      createdAt: HOURS_AGO(13),
+    },
+  ];
+
+  const bookmarks = [
+    { id: `${memberId}_post-freelancing-retainers`, userId: memberId, postId: 'post-freelancing-retainers', createdAt: HOURS_AGO(6) },
+    { id: `${memberId}_post-ai-agents-production`, userId: memberId, postId: 'post-ai-agents-production', createdAt: HOURS_AGO(10) },
+    { id: `${memberId}_post-tech-stack-2026`, userId: memberId, postId: 'post-tech-stack-2026', createdAt: HOURS_AGO(15) },
+    { id: `${memberId}_post-sana-portfolio`, userId: memberId, postId: 'post-sana-portfolio', createdAt: HOURS_AGO(2) },
+  ];
+
+  const notifications: CommunityNotification[] = [
+    {
+      id: `notif-1-${memberId}`,
+      recipientId: memberId,
+      actorId: 'user-hamza-farooq',
+      actorName: 'Hamza Farooq',
+      actorAvatar: SEED_COMMUNITY_MEMBERS[6].avatar,
+      type: 'connection_request',
+      title: 'Hamza Farooq sent you a connection request',
+      message: 'Saw your side-project sprint thread — would love to connect with fellow builders.',
+      targetUserId: 'user-hamza-farooq',
+      read: false,
+      createdAt: HOURS_AGO(5),
+    },
+    {
+      id: `notif-2-${memberId}`,
+      recipientId: memberId,
+      actorId: 'user-ali-hassan',
+      actorName: 'Ali Hassan',
+      actorAvatar: SEED_COMMUNITY_MEMBERS[1].avatar,
+      type: 'private_message',
+      title: 'New message from Ali Hassan',
+      message: 'Whenever you push the portfolio demo, drop the link here and I’ll review it tonight.',
+      targetConversationId: convId('user-ali-hassan'),
+      read: false,
+      createdAt: HOURS_AGO(1.5),
+    },
+    {
+      id: `notif-3-${memberId}`,
+      recipientId: memberId,
+      actorId: 'user-ayesha-malik',
+      actorName: 'Ayesha Malik',
+      actorAvatar: SEED_COMMUNITY_MEMBERS[2].avatar,
+      type: 'comment',
+      title: 'Ayesha Malik commented on your question',
+      message: '3 crisp sentences + 1 live proof link almost always beats a long cover letter.',
+      targetPostId: `post-own-approved-2-${memberId}`,
+      read: false,
+      createdAt: HOURS_AGO(12),
+    },
+    {
+      id: `notif-4-${memberId}`,
+      recipientId: memberId,
+      actorId: 'fogsly-moderation-team',
+      actorName: 'FOGSLY Moderation',
+      type: 'post_approved',
+      title: 'Your post was approved!',
+      message: 'How I structure side-project sprints to finish and ship within two weekends',
+      targetPostId: `post-own-approved-1-${memberId}`,
+      read: true,
+      createdAt: HOURS_AGO(25),
+    },
+  ];
+
+  return {
+    ownPosts,
+    ownComments,
+    follows,
+    connections,
+    conversations,
+    messages,
+    bookmarks,
+    notifications,
+  };
 }
 
-export function saveStoredPosts(posts: CommunityPost[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.setItem(LOCAL_STORAGE_KEY_POSTS, JSON.stringify(posts));
-  } catch (err) {
-    console.error('Error saving community posts:', err);
-  }
+export function formatRelativeTime(isoDate: string): string {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return 'Just now';
+  const diffSec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 30) return `${diffDay}d ago`;
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-export function getStoredPendingPosts(): CommunityPost[] {
-  if (typeof window === 'undefined') return INITIAL_PENDING_POSTS;
-  try {
-    const saved = localStorage.getItem(LOCAL_STORAGE_KEY_PENDING);
-    if (!saved) {
-      localStorage.setItem(LOCAL_STORAGE_KEY_PENDING, JSON.stringify(INITIAL_PENDING_POSTS));
-      return INITIAL_PENDING_POSTS;
-    }
-    return JSON.parse(saved);
-  } catch (err) {
-    console.error('Error loading pending community posts:', err);
-    return INITIAL_PENDING_POSTS;
-  }
-}
-
-export function saveStoredPendingPosts(posts: CommunityPost[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.setItem(LOCAL_STORAGE_KEY_PENDING, JSON.stringify(posts));
-  } catch (err) {
-    console.error('Error saving pending community posts:', err);
-  }
-}
-
-export function getStoredConnections(): CommunityConnection[] {
-  if (typeof window === 'undefined') return INITIAL_SUGGESTED_CONNECTIONS;
-  try {
-    const saved = localStorage.getItem(LOCAL_STORAGE_KEY_CONNECTIONS);
-    if (!saved) {
-      localStorage.setItem(LOCAL_STORAGE_KEY_CONNECTIONS, JSON.stringify(INITIAL_SUGGESTED_CONNECTIONS));
-      return INITIAL_SUGGESTED_CONNECTIONS;
-    }
-    return JSON.parse(saved);
-  } catch (err) {
-    console.error('Error loading connections:', err);
-    return INITIAL_SUGGESTED_CONNECTIONS;
-  }
-}
-
-export function saveStoredConnections(conns: CommunityConnection[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.setItem(LOCAL_STORAGE_KEY_CONNECTIONS, JSON.stringify(conns));
-  } catch (err) {
-    console.error('Error saving connections:', err);
-  }
-}
-
-export function getStoredNotifications(): CommunityNotification[] {
-  if (typeof window === 'undefined') return INITIAL_NOTIFICATIONS;
-  try {
-    const saved = localStorage.getItem(LOCAL_STORAGE_KEY_NOTIFICATIONS);
-    if (!saved) {
-      localStorage.setItem(LOCAL_STORAGE_KEY_NOTIFICATIONS, JSON.stringify(INITIAL_NOTIFICATIONS));
-      return INITIAL_NOTIFICATIONS;
-    }
-    return JSON.parse(saved);
-  } catch (err) {
-    console.error('Error loading notifications:', err);
-    return INITIAL_NOTIFICATIONS;
-  }
-}
-
-export function saveStoredNotifications(notifs: CommunityNotification[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.setItem(LOCAL_STORAGE_KEY_NOTIFICATIONS, JSON.stringify(notifs));
-  } catch (err) {
-    console.error('Error saving notifications:', err);
-  }
+export function getTotalReactions(counts?: {
+  like: number;
+  love: number;
+  celebrate: number;
+  helpful: number;
+  interesting: number;
+}): number {
+  if (!counts) return 0;
+  return (counts.like || 0) + (counts.love || 0) + (counts.celebrate || 0) + (counts.helpful || 0) + (counts.interesting || 0);
 }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { type Theme, type Route } from './types';
-import Header from './components/Header';
+import { type Route } from './types';
+import FogslyShell from './components/layout/FogslyShell';
 import HomePage from './pages/HomePage';
 import CommunityPage from './pages/CommunityPage';
 import JobsExplorer from './components/jobs/JobsExplorer';
@@ -8,8 +8,17 @@ import EventsExplorer from './components/events/EventsExplorer';
 import { onAuthStateChange, signOutUser } from './firebase/services/authService';
 import { getUserData } from './firebase/services/userService';
 import { User } from './firebase/types/user';
-import { Toaster } from 'react-hot-toast';
 import { useTheme } from './src/context/ThemeContext';
+
+const HOME_SECTION_ALIASES: Record<string, string> = {
+  pricing: 'about',
+  features: 'about',
+  careers: 'about',
+  press: 'blog',
+  'help-center': 'footer-section',
+  'privacy-policy': 'footer-section',
+  terms: 'footer-section',
+};
 
 export default function App() {
   // Theme management provided by ThemeContext
@@ -76,44 +85,46 @@ export default function App() {
     }
   };
 
-  // Safe navigation handler
-  const navigate = (destination: Route | string) => {
-    const targetId = typeof destination === 'string' ? destination.replace('/', '') : destination;
-    
-    if (targetId === 'community') {
+  // Unified ecosystem navigation handler
+  const navigate = (destination: Route | string, _params?: 'login' | 'signup' | Record<string, any>) => {
+    const rawTarget = typeof destination === 'string' ? destination.replace('/', '') : destination;
+
+    if (rawTarget === 'community' || rawTarget.startsWith('community?')) {
       setCurrentRoute('community');
-      window.location.hash = 'community';
+      window.location.hash = rawTarget;
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
-    if (targetId === 'fog-jobs' || targetId === 'jobs') {
+    if (rawTarget === 'fog-jobs' || rawTarget === 'jobs' || rawTarget === 'find-work' || rawTarget === 'post-job') {
       setCurrentRoute('fog-jobs');
       window.location.hash = 'fog-jobs';
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
-    if (targetId === 'events') {
+    if (rawTarget === 'events') {
       setCurrentRoute('events');
       window.location.hash = 'events';
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
-    if (targetId === 'home') {
+    if (rawTarget === 'home') {
       setCurrentRoute('home');
       window.location.hash = '';
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
+    const sectionId = HOME_SECTION_ALIASES[rawTarget] || rawTarget;
+
     // If on a dedicated subpage (community, jobs, events) and navigating to a home section, switch route to home first
     if (currentRoute !== 'home') {
       setCurrentRoute('home');
       window.location.hash = '';
       setTimeout(() => {
-        const element = document.getElementById(targetId) || document.querySelector(`[data-section="${targetId}"]`);
+        const element = document.getElementById(sectionId) || document.querySelector(`[data-section="${sectionId}"]`);
         if (element) {
           element.scrollIntoView({ behavior: 'smooth' });
         } else {
@@ -123,7 +134,7 @@ export default function App() {
       return;
     }
 
-    const element = document.getElementById(targetId) || document.querySelector(`[data-section="${targetId}"]`);
+    const element = document.getElementById(sectionId) || document.querySelector(`[data-section="${sectionId}"]`);
     if (element) {
       element.scrollIntoView({ behavior: 'smooth' });
     } else {
@@ -132,28 +143,25 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[--color-bg-primary] text-[--color-text-primary] transition-colors duration-300">
-      <Toaster position="top-right" containerStyle={{ zIndex: 99999 }} />
-      <Header
-        currentTheme={currentTheme}
-        setCurrentTheme={handleThemeChange}
-        navigate={navigate as any}
-        isLoggedIn={isLoggedIn}
-        onLogout={handleLogout}
-        currentUser={currentUser}
-        currentRoute={currentRoute}
-      />
-      <div className="flex-1">
-        {currentRoute === 'community' ? (
-          <CommunityPage navigate={navigate} currentUser={currentUser} />
-        ) : currentRoute === 'fog-jobs' || currentRoute === 'jobs' ? (
-          <JobsExplorer navigate={navigate} currentUser={currentUser} />
-        ) : currentRoute === 'events' ? (
-          <EventsExplorer navigate={navigate} currentUser={currentUser} />
-        ) : (
-          <HomePage navigate={navigate} isLoggedIn={isLoggedIn} />
-        )}
-      </div>
-    </div>
+    <FogslyShell
+      currentTheme={currentTheme}
+      setCurrentTheme={handleThemeChange}
+      navigate={navigate}
+      isLoggedIn={isLoggedIn}
+      onLogout={handleLogout}
+      currentUser={currentUser}
+      currentRoute={currentRoute}
+      showFooter={currentRoute !== 'home'}
+    >
+      {currentRoute === 'community' ? (
+        <CommunityPage navigate={navigate} currentUser={currentUser} onLogout={handleLogout} />
+      ) : currentRoute === 'fog-jobs' || currentRoute === 'jobs' ? (
+        <JobsExplorer navigate={navigate} currentUser={currentUser} />
+      ) : currentRoute === 'events' ? (
+        <EventsExplorer navigate={navigate} currentUser={currentUser} />
+      ) : (
+        <HomePage navigate={navigate} isLoggedIn={isLoggedIn} />
+      )}
+    </FogslyShell>
   );
 }

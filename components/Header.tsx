@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Menu,
@@ -27,10 +27,18 @@ import {
   LucideLayoutDashboard,
   UserSearch,
   Users,
-  Bell
+  Bell,
+  ChevronDown,
+  LayoutGrid,
+  ArrowLeft,
+  ArrowLeftRight,
+  Search,
+  CheckCheck,
+  MessageSquare,
 } from 'lucide-react';
 import { type Theme, type Route } from '../types';
 import { Button } from './ui/Button';
+import ModulesDropdown from './ModulesDropdown';
 import { User as FirebaseUser } from '../firebase/types/user';
 import { getUserData } from '../firebase/services/userService';
 import { subscribeToUnreadCount as subscribeToP2PUnreadCount, subscribeToConversations as subscribeToP2PConversations } from '../firebase/services/publicChatService';
@@ -39,11 +47,14 @@ import { useScrollingNavigate } from '../utils/navigationUtils';
 import { useBrand } from '../firebase/hooks/useBrand';
 import { getUserEarnings } from '../firebase/services/earningsService';
 import { formatFog } from '../utils/fogCoinUtils';
+import { INITIAL_JOBS } from './jobs/jobsData';
+import { INITIAL_EVENTS } from './events/eventsData';
+import { SEED_COMMUNITY_POSTS } from './community/communityData';
 
 interface HeaderProps {
   currentTheme: Theme;
   setCurrentTheme: (theme: Theme) => void;
-  navigate: (route: Route, authMode?: 'login' | 'signup') => void;
+  navigate: (route: Route, params?: 'login' | 'signup' | Record<string, any>) => void;
   isLoggedIn: boolean;
   onLogout: () => void;
   currentUser: FirebaseUser | null;
@@ -51,14 +62,12 @@ interface HeaderProps {
   currentRoute?: Route;
 }
 
-
-
 // Bottom navigation items for mobile
-const bottomNavItems: { label: string; route: Route; icon: React.ReactNode; authRequired?: boolean; isMessagesButton?: boolean }[] = [
+const bottomNavItems: { label: string; route: Route; icon: React.ReactNode }[] = [
   { label: 'Home', route: 'home', icon: <Home className="w-5 h-5" /> },
-  { label: 'Coin', route: 'fog-coins', icon: <BadgeDollarSign className="w-5 h-5" /> },
-  { label: 'Messages', route: 'chat', icon: <MessageCircle className="w-5 h-5" />, authRequired: true, isMessagesButton: true },
-  { label: 'Profile', route: 'profile', icon: <UserCircle className="w-5 h-5" />, authRequired: true },
+  { label: 'Jobs', route: 'fog-jobs', icon: <Briefcase className="w-5 h-5" /> },
+  { label: 'Events', route: 'events', icon: <Calendar className="w-5 h-5" /> },
+  { label: 'Community', route: 'community', icon: <Users className="w-5 h-5" /> },
 ];
 
 const themeSwatches: { value: Theme; label: string; colorClass: string }[] = [
@@ -105,21 +114,141 @@ export const Header: React.FC<HeaderProps> = ({
     unreadCount: number;
     timestamp: Date;
   }>>([]);
+  const [showModulesDropdown, setShowModulesDropdown] = useState(false);
+  const [globalSearchQuery, setGlobalSearchQuery] = useState('');
+  const [showGlobalSearchDropdown, setShowGlobalSearchDropdown] = useState(false);
+  const [showMobileSearchBar, setShowMobileSearchBar] = useState(false);
+  const [activityNotifications, setActivityNotifications] = useState<Array<{
+    id: string;
+    category: 'comment' | 'job' | 'event' | 'community';
+    title: string;
+    description: string;
+    timeAgo: string;
+    route: Route;
+    read: boolean;
+  }>>([
+    {
+      id: 'act-comment-1',
+      category: 'comment',
+      title: 'New comment on your post',
+      description: 'Ayesha Khalid commented on "How are remote teams evaluating AI portfolios?"',
+      timeAgo: '12m ago',
+      route: 'community',
+      read: false,
+    },
+    {
+      id: 'act-job-1',
+      category: 'job',
+      title: 'Job application status updated',
+      description: 'Your application for Senior Full-Stack AI Engineer moved to Shortlisted.',
+      timeAgo: '1h ago',
+      route: 'fog-jobs',
+      read: false,
+    },
+    {
+      id: 'act-event-1',
+      category: 'event',
+      title: 'Upcoming event reminder',
+      description: 'FOGSLY AI & Cloud Builders Summit registration is open with limited seats.',
+      timeAgo: '3h ago',
+      route: 'events',
+      read: false,
+    },
+    {
+      id: 'act-comment-2',
+      category: 'community',
+      title: 'Reply to your community question',
+      description: 'Zainab Tariq shared a breakdown on structuring client retainers.',
+      timeAgo: '5h ago',
+      route: 'community',
+      read: true,
+    },
+  ]);
+
   const profileDropdownRef = useRef<HTMLDivElement>(null);
   const notificationDropdownRef = useRef<HTMLDivElement>(null);
+  const globalSearchRef = useRef<HTMLDivElement>(null);
+  const mobileSearchInputRef = useRef<HTMLInputElement>(null);
+  const modulesTimeoutRef = useRef<number | null>(null);
+
+  const unreadActivityCount = useMemo(
+    () => activityNotifications.filter((n) => !n.read).length + unreadCount,
+    [activityNotifications, unreadCount]
+  );
+
+  const globalSearchResults = useMemo(() => {
+    const q = globalSearchQuery.trim().toLowerCase();
+    if (!q) {
+      return {
+        jobs: INITIAL_JOBS.slice(0, 3),
+        discussions: SEED_COMMUNITY_POSTS.filter((p) => p.status === 'approved').slice(0, 3),
+        events: INITIAL_EVENTS.filter((e) => e.status !== 'past').slice(0, 3),
+      };
+    }
+
+    const jobs = INITIAL_JOBS.filter(
+      (j) =>
+        j.title.toLowerCase().includes(q) ||
+        j.companyName.toLowerCase().includes(q) ||
+        j.category.toLowerCase().includes(q) ||
+        j.location.toLowerCase().includes(q) ||
+        j.tags.some((t) => t.toLowerCase().includes(q))
+    ).slice(0, 4);
+
+    const discussions = SEED_COMMUNITY_POSTS.filter(
+      (p) =>
+        p.status === 'approved' &&
+        ((p.title || '').toLowerCase().includes(q) ||
+          p.content.toLowerCase().includes(q) ||
+          p.category.toLowerCase().includes(q) ||
+          p.author.name.toLowerCase().includes(q) ||
+          p.tags.some((t) => t.toLowerCase().includes(q)))
+    ).slice(0, 4);
+
+    const events = INITIAL_EVENTS.filter(
+      (ev) =>
+        ev.status !== 'past' &&
+        (ev.title.toLowerCase().includes(q) ||
+          ev.category.toLowerCase().includes(q) ||
+          (ev.organizerName || '').toLowerCase().includes(q) ||
+          (ev.city || ev.location || '').toLowerCase().includes(q) ||
+          ev.tags.some((t) => t.toLowerCase().includes(q)))
+    ).slice(0, 4);
+
+    return { jobs, discussions, events };
+  }, [globalSearchQuery]);
+
+  const markActivityRead = (id: string) => {
+    setActivityNotifications((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, read: true } : item))
+    );
+  };
+
+  const markAllActivityRead = () => {
+    setActivityNotifications((prev) => prev.map((item) => ({ ...item, read: true })));
+  };
 
   // Use brand hook to check if user has a brand
-  const { brand, loading: brandLoading } = useBrand(currentUser?.uid);
+  const { brand } = useBrand(currentUser?.uid);
 
-  const navLinks: { label: string; route: Route; icon: React.ReactNode }[] = [
-    { label: 'Community', route: 'community', icon: <Users className="w-5 h-5" /> },
-    { label: 'Buy Coin', route: 'fog-coins', icon: <HeadphonesIcon className="w-5 h-5" /> },
-    // { label: 'Help & Payments', route: 'customer-service', icon: <HelpCircle className="w-5 h-5" /> },
-    { label: 'Dashboard', route: 'dashboard', icon: <LucideLayoutDashboard className="w-5 h-5" /> },
-  ];
+  const openModulesMenu = () => {
+    if (modulesTimeoutRef.current) {
+      window.clearTimeout(modulesTimeoutRef.current);
+      modulesTimeoutRef.current = null;
+    }
+    setShowModulesDropdown(true);
+  };
+
+  const closeModulesMenuDelayed = () => {
+    if (modulesTimeoutRef.current) window.clearTimeout(modulesTimeoutRef.current);
+    modulesTimeoutRef.current = window.setTimeout(() => {
+      setShowModulesDropdown(false);
+    }, 140);
+  };
 
   // Mobile sidebar links - includes all modules
   const mobileSidebarLinks: { label: string; route: Route; icon: React.ReactNode }[] = [
+    { label: 'Home', route: 'home', icon: <Home className="w-5 h-5" /> },
     { label: 'Jobs', route: 'fog-jobs', icon: <Briefcase className="w-5 h-5" /> },
     { label: 'Events', route: 'events', icon: <Calendar className="w-5 h-5" /> },
     { label: 'Community', route: 'community', icon: <Users className="w-5 h-5" /> },
@@ -128,7 +257,7 @@ export const Header: React.FC<HeaderProps> = ({
     { label: 'Dashboard', route: 'dashboard', icon: <LucideLayoutDashboard className="w-5 h-5" /> },
     { label: 'Fog e-Services', route: 'fog-services', icon: <Package className="w-5 h-5" /> },
     { label: 'Fog Coins', route: 'fog-coins', icon: <BadgeDollarSign className="w-5 h-5" /> },
-    { label: 'Referral System', route: 'referral', icon: <Gift className="w-5 h-5" /> },
+    { label: 'Referral System', route: 'referrals', icon: <Gift className="w-5 h-5" /> },
     { label: 'Freelance Hub', route: 'find-work', icon: <UserSearch className="w-5 h-5" /> },
   ];
 
@@ -291,13 +420,19 @@ export const Header: React.FC<HeaderProps> = ({
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileOpen(false);
+      if (e.key === 'Escape') {
+        setMobileOpen(false);
+        setShowGlobalSearchDropdown(false);
+        setShowNotificationDropdown(false);
+        setShowProfileDropdown(false);
+        setShowMobileSearchBar(false);
+      }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, []);
 
-  // Close profile dropdown when clicking outside
+  // Close header dropdowns when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (profileDropdownRef.current && !profileDropdownRef.current.contains(event.target as Node)) {
@@ -306,16 +441,19 @@ export const Header: React.FC<HeaderProps> = ({
       if (notificationDropdownRef.current && !notificationDropdownRef.current.contains(event.target as Node)) {
         setShowNotificationDropdown(false);
       }
+      if (globalSearchRef.current && !globalSearchRef.current.contains(event.target as Node)) {
+        setShowGlobalSearchDropdown(false);
+      }
     };
 
-    if (showProfileDropdown || showNotificationDropdown) {
+    if (showProfileDropdown || showNotificationDropdown || showGlobalSearchDropdown) {
       document.addEventListener('mousedown', handleClickOutside);
     }
 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [showProfileDropdown]);
+  }, [showProfileDropdown, showNotificationDropdown, showGlobalSearchDropdown]);
 
   const toggleMobile = () => setMobileOpen(o => !o);
 
@@ -426,8 +564,8 @@ export const Header: React.FC<HeaderProps> = ({
       <header
         className={[
           'fixed top-0 left-0 right-0 z-50 transition-all duration-300',
-          isScrolled
-            ? 'bg-[--color-bg-primary]/70 backdrop-blur-md shadow-[0_2px_8px_-2px_rgba(0,0,0,0.15)] border-b border-white/5'
+          currentRoute !== 'home' || isScrolled
+            ? 'bg-white/95 dark:bg-[#0D1527]/95 backdrop-blur-md border-b border-[#E5EAF2] dark:border-slate-800 shadow-[0_1px_3px_rgba(8,20,64,0.05)]'
             : 'bg-transparent',
         ].join(' ')}
         role="banner"
@@ -454,283 +592,619 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
           </motion.button>
 
-          <nav className="hidden md:flex items-center gap-6 lg:gap-8" aria-label="Primary">
-            {currentRoute === 'events' ? (
-              <>
-                <motion.button
-                  onClick={() => handleNavClick('fog-jobs')}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.95 }}
-                  className="relative text-sm font-medium text-[--color-text-primary]/80 hover:text-[#489fff] transition-colors py-1"
-                >
-                  Jobs
-                </motion.button>
-                <motion.button
-                  onClick={() => handleNavClick('events')}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.95 }}
-                  className="relative text-sm font-semibold text-[#1677ff] border border-blue-400/80 dark:border-blue-500 rounded-full px-4 py-1 bg-blue-50/50 dark:bg-blue-950/40 transition-colors"
-                >
-                  Events
-                </motion.button>
-                <motion.button
-                  onClick={() => handleNavClick('fog-coins')}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.95 }}
-                  className="relative text-sm font-medium text-[--color-text-primary]/80 hover:text-[#489fff] transition-colors py-1"
-                >
-                  Buy Coin
-                </motion.button>
-              </>
-            ) : (
-              <>
-                {/* Jobs */}
-                <motion.button
-                  onClick={() => handleNavClick('fog-jobs')}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.95 }}
-                  className={`relative text-sm font-medium transition-colors py-1 ${
-                    currentRoute === 'fog-jobs' || currentRoute === 'jobs'
-                      ? 'text-[#489fff] font-bold'
-                      : 'text-[--color-text-primary]/80 hover:text-[#489fff]'
-                  }`}
-                >
-                  Jobs
-                  {(currentRoute === 'fog-jobs' || currentRoute === 'jobs') && (
-                    <motion.div
-                      layoutId="activeNavIndicator"
-                      className="absolute -bottom-1 left-0 right-0 h-0.5 bg-gradient-to-r from-[#489fff] to-[#081440] rounded-full"
-                    />
-                  )}
-                </motion.button>
+          <nav className="hidden md:flex items-center gap-5 lg:gap-7" aria-label="Primary">
+            {/* Home */}
+            <motion.button
+              onClick={() => handleNavClick('home')}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.95 }}
+              className={`relative text-sm font-medium transition-colors py-1 cursor-pointer ${
+                currentRoute === 'home'
+                  ? 'text-[#489fff] font-bold'
+                  : 'text-[--color-text-primary]/80 hover:text-[#489fff]'
+              }`}
+            >
+              Home
+              {currentRoute === 'home' && (
+                <motion.div
+                  layoutId="activeNavIndicator"
+                  className="absolute -bottom-1 left-0 right-0 h-0.5 bg-gradient-to-r from-[#489fff] to-[#081440] rounded-full"
+                />
+              )}
+            </motion.button>
 
-                {/* Events */}
-                <motion.button
-                  onClick={() => handleNavClick('events')}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.95 }}
-                  className={`relative text-sm font-medium transition-colors py-1 ${
-                    currentRoute === 'events'
-                      ? 'text-[#489fff] font-bold'
-                      : 'text-[--color-text-primary]/80 hover:text-[#489fff]'
-                  }`}
-                >
-                  Events
-                  {currentRoute === 'events' && (
-                    <motion.div
-                      layoutId="activeNavIndicator"
-                      className="absolute -bottom-1 left-0 right-0 h-0.5 bg-gradient-to-r from-[#489fff] to-[#081440] rounded-full"
-                    />
-                  )}
-                </motion.button>
+            {/* Jobs */}
+            <motion.button
+              onClick={() => handleNavClick('fog-jobs')}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.95 }}
+              className={`relative text-sm font-medium transition-colors py-1 cursor-pointer ${
+                currentRoute === 'fog-jobs' || currentRoute === 'jobs'
+                  ? 'text-[#489fff] font-bold'
+                  : 'text-[--color-text-primary]/80 hover:text-[#489fff]'
+              }`}
+            >
+              Jobs
+              {(currentRoute === 'fog-jobs' || currentRoute === 'jobs') && (
+                <motion.div
+                  layoutId="activeNavIndicator"
+                  className="absolute -bottom-1 left-0 right-0 h-0.5 bg-gradient-to-r from-[#489fff] to-[#081440] rounded-full"
+                />
+              )}
+            </motion.button>
 
-                {/* Community - Highlighted when active */}
-                <motion.button
-                  onClick={() => handleNavClick('community')}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.95 }}
-                  className={`relative text-sm font-medium transition-colors py-1 ${
-                    currentRoute === 'community'
-                      ? 'text-[#489fff] font-bold'
-                      : 'text-[--color-text-primary]/80 hover:text-[#489fff]'
-                  }`}
-                >
-                  Community
-                  {currentRoute === 'community' && (
-                    <motion.div
-                      layoutId="activeNavIndicator"
-                      className="absolute -bottom-1 left-0 right-0 h-0.5 bg-gradient-to-r from-[#489fff] to-[#081440] rounded-full"
-                    />
-                  )}
-                </motion.button>
+            {/* Events */}
+            <motion.button
+              onClick={() => handleNavClick('events')}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.95 }}
+              className={`relative text-sm font-medium transition-colors py-1 cursor-pointer ${
+                currentRoute === 'events'
+                  ? 'text-[#489fff] font-bold'
+                  : 'text-[--color-text-primary]/80 hover:text-[#489fff]'
+              }`}
+            >
+              Events
+              {currentRoute === 'events' && (
+                <motion.div
+                  layoutId="activeNavIndicator"
+                  className="absolute -bottom-1 left-0 right-0 h-0.5 bg-gradient-to-r from-[#489fff] to-[#081440] rounded-full"
+                />
+              )}
+            </motion.button>
 
-                {/* Dashboard */}
-                <motion.button
-                  onClick={() => handleNavClick('dashboard')}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.95 }}
-                  className="relative text-sm font-medium text-[--color-text-primary]/80 hover:text-[--color-primary] transition-colors"
-                >
-                  Dashboard
-                </motion.button>
-              </>
-            )}
+            {/* Community */}
+            <motion.button
+              onClick={() => handleNavClick('community')}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.95 }}
+              className={`relative text-sm font-medium transition-colors py-1 cursor-pointer ${
+                currentRoute === 'community'
+                  ? 'text-[#489fff] font-bold'
+                  : 'text-[--color-text-primary]/80 hover:text-[#489fff]'
+              }`}
+            >
+              Community
+              {currentRoute === 'community' && (
+                <motion.div
+                  layoutId="activeNavIndicator"
+                  className="absolute -bottom-1 left-0 right-0 h-0.5 bg-gradient-to-r from-[#489fff] to-[#081440] rounded-full"
+                />
+              )}
+            </motion.button>
+
+            {/* Ecosystem Modules Mega-Dropdown Trigger */}
+            <div
+              className="relative"
+              onMouseEnter={openModulesMenu}
+              onMouseLeave={closeModulesMenuDelayed}
+            >
+              <button
+                type="button"
+                onClick={() => setShowModulesDropdown((v) => !v)}
+                className={`inline-flex items-center gap-1.5 text-sm font-medium transition-colors py-1 cursor-pointer ${
+                  showModulesDropdown
+                    ? 'text-[#489fff] font-semibold'
+                    : 'text-[--color-text-primary]/80 hover:text-[#489fff]'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Ecosystem</span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showModulesDropdown ? 'rotate-180' : ''}`} />
+              </button>
+            </div>
+
+            {/* Dashboard */}
+            <motion.button
+              onClick={() => handleNavClick('dashboard')}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.95 }}
+              className={`relative text-sm font-medium transition-colors py-1 cursor-pointer ${
+                currentRoute === 'dashboard'
+                  ? 'text-[#489fff] font-bold'
+                  : 'text-[--color-text-primary]/80 hover:text-[--color-primary]'
+              }`}
+            >
+              Dashboard
+              {currentRoute === 'dashboard' && (
+                <motion.div
+                  layoutId="activeNavIndicator"
+                  className="absolute -bottom-1 left-0 right-0 h-0.5 bg-gradient-to-r from-[#489fff] to-[#081440] rounded-full"
+                />
+              )}
+            </motion.button>
           </nav>
 
-          <div className="flex items-center gap-0.5 md:gap-3">
-            {currentRoute === 'events' ? (
+          <div className="flex items-center gap-1 sm:gap-2 md:gap-2.5 shrink-0">
+            {/* Desktop Global Search Bar (Jobs, Community Discussions, Upcoming Events) */}
+            <div ref={globalSearchRef} className="hidden lg:block relative w-52 xl:w-64">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={globalSearchQuery}
+                  onFocus={() => setShowGlobalSearchDropdown(true)}
+                  onChange={(e) => {
+                    setGlobalSearchQuery(e.target.value);
+                    setShowGlobalSearchDropdown(true);
+                  }}
+                  placeholder="Search jobs, discussions, events..."
+                  aria-label="Global search for jobs, community discussions, and upcoming events"
+                  className="w-full pl-8 pr-7 py-1.5 text-xs rounded-full bg-[#F5F7FB] dark:bg-slate-800/90 border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF] transition-colors"
+                />
+                {globalSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setGlobalSearchQuery('')}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <AnimatePresence>
+                {showGlobalSearchDropdown && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 6 }}
+                    transition={{ duration: 0.14 }}
+                    className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden z-[110]"
+                  >
+                    <div className="px-3.5 py-2 border-b border-[#E5EAF2] dark:border-slate-800 flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      <span>{globalSearchQuery.trim() ? 'Search Results' : 'Quick Discovery'}</span>
+                      <span>Jobs · Community · Events</span>
+                    </div>
+                    <div className="max-h-96 overflow-y-auto no-scrollbar divide-y divide-[#E5EAF2] dark:divide-slate-800">
+                      {globalSearchResults.jobs.length === 0 &&
+                      globalSearchResults.discussions.length === 0 &&
+                      globalSearchResults.events.length === 0 ? (
+                        <div className="p-5 text-center text-xs text-slate-500 dark:text-slate-400">
+                          No matching jobs, discussions, or events for &ldquo;{globalSearchQuery}&rdquo;.
+                        </div>
+                      ) : (
+                        <>
+                          {globalSearchResults.jobs.length > 0 && (
+                            <div className="p-2">
+                              <div className="px-2 py-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                <Briefcase className="w-3 h-3 text-[#2563EB] dark:text-[#489FFF]" />
+                                <span>Fog Jobs</span>
+                              </div>
+                              {globalSearchResults.jobs.map((job) => (
+                                <button
+                                  key={job.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setShowGlobalSearchDropdown(false);
+                                    setGlobalSearchQuery('');
+                                    navigateWithScroll('fog-jobs');
+                                  }}
+                                  className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F5F7FB] dark:hover:bg-slate-800/80 transition-colors"
+                                >
+                                  <div className="text-xs font-semibold text-[#081440] dark:text-white truncate">
+                                    {job.title}
+                                  </div>
+                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                    {job.companyName} · {job.jobType} · {job.location}
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+
+                          {globalSearchResults.discussions.length > 0 && (
+                            <div className="p-2">
+                              <div className="px-2 py-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                <MessageSquare className="w-3 h-3 text-[#2563EB] dark:text-[#489FFF]" />
+                                <span>Community Discussions</span>
+                              </div>
+                              {globalSearchResults.discussions.map((post) => (
+                                <button
+                                  key={post.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setShowGlobalSearchDropdown(false);
+                                    setGlobalSearchQuery('');
+                                    navigateWithScroll('community');
+                                  }}
+                                  className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F5F7FB] dark:hover:bg-slate-800/80 transition-colors"
+                                >
+                                  <div className="text-xs font-semibold text-[#081440] dark:text-white truncate">
+                                    {post.title || post.content}
+                                  </div>
+                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                    {post.author.name} · {post.category}
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+
+                          {globalSearchResults.events.length > 0 && (
+                            <div className="p-2">
+                              <div className="px-2 py-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                <Calendar className="w-3 h-3 text-[#2563EB] dark:text-[#489FFF]" />
+                                <span>Upcoming Events</span>
+                              </div>
+                              {globalSearchResults.events.map((ev) => (
+                                <button
+                                  key={ev.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setShowGlobalSearchDropdown(false);
+                                    setGlobalSearchQuery('');
+                                    navigateWithScroll('events');
+                                  }}
+                                  className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F5F7FB] dark:hover:bg-slate-800/80 transition-colors"
+                                >
+                                  <div className="text-xs font-semibold text-[#081440] dark:text-white truncate">
+                                    {ev.title}
+                                  </div>
+                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                    {ev.date || ev.startDate} · {ev.type} · {ev.organizerName}
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Mobile / Tablet Global Search Toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                setShowMobileSearchBar((v) => !v);
+                setShowNotificationDropdown(false);
+                setTimeout(() => mobileSearchInputRef.current?.focus(), 60);
+              }}
+              aria-label="Search jobs, discussions, and events"
+              className="lg:hidden w-9 h-9 rounded-full flex items-center justify-center bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors"
+            >
+              <Search className="w-4 h-4" />
+            </button>
+
+            {isLoggedIn && (
               <Button
                 size="sm"
                 onClick={() => handleNavClick('fog-coins')}
-                className="block bg-[#1677ff] hover:bg-blue-600 text-white rounded-[34px] text-xs font-bold px-4 py-1.5 shadow-sm cursor-pointer"
+                className="hidden sm:block bg-[--color-badge-herobg] text-[--color-badge-text] rounded-[34px] text-xs md:text-md px-3 py-1 font-bold cursor-pointer"
               >
-                Wallet: 79.80
+                {isLoadingBalance ? 'Loading...' : `Wallet: ${formatFog(userBalance)}`}
               </Button>
-            ) : (
-              isLoggedIn && (
-                <Button
-                  size="sm"
-                  onClick={() => handleNavClick('fog-coins')}
-                  className="block bg-[--color-badge-herobg] text-[--color-badge-text] rounded-[34px] text-xs md:text-md p-0 font-bold cursor-pointer"
-                >
-                  {isLoadingBalance ? 'Loading...' : `Wallet: ${formatFog(userBalance, true)}`}
-                </Button>
-              )
             )}
             <ThemeSelector />
-            <div className="hidden md:flex items-center gap-2">
-              {isLoggedIn || currentRoute === 'events' ? (
-                <>
-                  {/* Notification Bell with Dropdown */}
-                  <div className="relative" ref={notificationDropdownRef}>
-                    <motion.button
-                      onClick={() => setShowNotificationDropdown(!showNotificationDropdown)}
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.92 }}
-                      className="w-9 h-9 rounded-full flex items-center justify-center bg-[--color-bg-secondary]/70 border border-white/10 relative"
-                      title="Messages"
-                    >
-                      <Bell className="w-5 h-5 text-[--color-text-primary]" />
-                      {unreadCount > 0 && (
-                        <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center text-[10px] font-bold text-white border-2 border-[--color-bg-primary]">
-                          {unreadCount > 9 ? '9+' : unreadCount}
-                        </span>
+
+            {/* Activity Notification Bell Dropdown (Desktop & Mobile) */}
+            <div className="relative" ref={notificationDropdownRef}>
+              <motion.button
+                type="button"
+                onClick={() => {
+                  setShowNotificationDropdown((v) => !v);
+                  setShowGlobalSearchDropdown(false);
+                  setShowMobileSearchBar(false);
+                }}
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.94 }}
+                className="w-9 h-9 rounded-full flex items-center justify-center bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-white relative hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors"
+                aria-label="Recent activity notifications"
+                title="Notifications"
+              >
+                <Bell className="w-[18px] h-[18px]" />
+                {unreadActivityCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#2563EB] rounded-full flex items-center justify-center text-[10px] font-bold text-white border-2 border-white dark:border-[#0D1527] tabular-nums">
+                    {unreadActivityCount > 9 ? '9+' : unreadActivityCount}
+                  </span>
+                )}
+              </motion.button>
+
+              {/* Recent Activity Notification Dropdown */}
+              <AnimatePresence>
+                {showNotificationDropdown && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.15 }}
+                    className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden z-[110]"
+                  >
+                    <div className="px-3.5 py-3 border-b border-[#E5EAF2] dark:border-slate-800 flex items-center justify-between gap-2">
+                      <div>
+                        <h3 className="font-bold text-sm text-[#081440] dark:text-white">
+                          Recent Activity
+                        </h3>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Comments, job updates, and upcoming events
+                        </p>
+                      </div>
+                      {unreadActivityCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={markAllActivityRead}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] dark:text-[#489FFF] hover:underline shrink-0"
+                        >
+                          <CheckCheck className="w-3.5 h-3.5" />
+                          <span>Mark all read</span>
+                        </button>
                       )}
+                    </div>
+
+                    <div className="max-h-96 overflow-y-auto no-scrollbar divide-y divide-[#E5EAF2] dark:divide-slate-800">
+                      {activityNotifications.map((item) => {
+                        const Icon =
+                          item.category === 'job'
+                            ? Briefcase
+                            : item.category === 'event'
+                            ? Calendar
+                            : MessageSquare;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              markActivityRead(item.id);
+                              setShowNotificationDropdown(false);
+                              navigateWithScroll(item.route);
+                            }}
+                            className={`w-full px-3.5 py-3 text-left flex items-start gap-3 transition-colors hover:bg-[#F5F7FB] dark:hover:bg-slate-800/70 ${
+                              !item.read ? 'bg-[#EFF6FF]/60 dark:bg-[#13223F]/40' : ''
+                            }`}
+                          >
+                            <div className="w-8 h-8 rounded-xl bg-[#EFF6FF] dark:bg-[#13223F] text-[#2563EB] dark:text-[#489FFF] flex items-center justify-center shrink-0 mt-0.5">
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-xs font-bold text-[#081440] dark:text-white truncate">
+                                  {item.title}
+                                </p>
+                                <span className="text-[10px] text-slate-400 shrink-0">
+                                  {item.timeAgo}
+                                </span>
+                              </div>
+                              <p className="text-[11.5px] text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
+                                {item.description}
+                              </p>
+                            </div>
+                            {!item.read && (
+                              <span className="w-2 h-2 rounded-full bg-[#2563EB] dark:bg-[#489FFF] shrink-0 mt-2" />
+                            )}
+                          </button>
+                        );
+                      })}
+
+                      {isLoggedIn && recentMessages.length > 0 && (
+                        <>
+                          <div className="px-3.5 py-1.5 bg-[#F8FAFC] dark:bg-slate-900/60 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Unread Messages
+                          </div>
+                          {recentMessages.map((message) => {
+                            if (message.type === 'p2p' && message.otherUser) {
+                              return (
+                                <button
+                                  key={message.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setShowNotificationDropdown(false);
+                                    navigate('messages', { selectedUserId: message.otherUser!.id });
+                                  }}
+                                  className="w-full px-3.5 py-2.5 hover:bg-[#F5F7FB] dark:hover:bg-slate-800/70 transition-colors flex items-start gap-3 text-left"
+                                >
+                                  <div className="w-8 h-8 rounded-full bg-[#081440] dark:bg-[#489FFF] flex items-center justify-center text-white dark:text-[#081440] text-xs font-bold shrink-0 overflow-hidden">
+                                    {message.otherUser.avatar ? (
+                                      <img src={message.otherUser.avatar} alt={message.otherUser.name} className="w-full h-full object-cover" />
+                                    ) : (
+                                      message.otherUser.displayName?.charAt(0)?.toUpperCase() ||
+                                      message.otherUser.name?.charAt(0)?.toUpperCase() ||
+                                      '?'
+                                    )}
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <p className="font-semibold text-xs text-[#081440] dark:text-white truncate">
+                                        {message.otherUser.displayName || message.otherUser.name}
+                                      </p>
+                                      {message.unreadCount > 0 && (
+                                        <span className="px-1.5 py-0.5 bg-[#2563EB] rounded-full text-white font-bold text-[10px]">
+                                          {message.unreadCount}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                      {message.lastMessage}
+                                    </p>
+                                  </div>
+                                </button>
+                              );
+                            }
+                            if (message.type === 'brand' && message.brandData) {
+                              return (
+                                <button
+                                  key={message.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setShowNotificationDropdown(false);
+                                    navigate('messages', { brandId: message.brandData!.brandId });
+                                  }}
+                                  className="w-full px-3.5 py-2.5 hover:bg-[#F5F7FB] dark:hover:bg-slate-800/70 transition-colors flex items-start gap-3 text-left"
+                                >
+                                  <div className="w-8 h-8 rounded-full bg-[#081440] dark:bg-[#489FFF] flex items-center justify-center text-white dark:text-[#081440] text-xs font-bold shrink-0 overflow-hidden">
+                                    {message.brandData.brandLogo ? (
+                                      <img src={message.brandData.brandLogo} alt={message.brandData.brandName} className="w-full h-full object-cover" />
+                                    ) : (
+                                      message.brandData.brandName.charAt(0).toUpperCase()
+                                    )}
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <p className="font-semibold text-xs text-[#081440] dark:text-white truncate">
+                                        {message.brandData.brandName}
+                                      </p>
+                                      {message.unreadCount > 0 && (
+                                        <span className="px-1.5 py-0.5 bg-[#2563EB] rounded-full text-white font-bold text-[10px]">
+                                          {message.unreadCount}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                      {message.lastMessage}
+                                    </p>
+                                  </div>
+                                </button>
+                              );
+                            }
+                            return null;
+                          })}
+                        </>
+                      )}
+                    </div>
+
+                    <div className="px-3.5 py-2.5 border-t border-[#E5EAF2] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowNotificationDropdown(false);
+                          navigateWithScroll('community');
+                        }}
+                        className="text-xs font-semibold text-[#2563EB] dark:text-[#489FFF] hover:underline"
+                      >
+                        Open Community Feed
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowNotificationDropdown(false);
+                          navigateWithScroll('fog-jobs');
+                        }}
+                        className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#081440] dark:hover:text-white"
+                      >
+                        View Fog Jobs
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            <div className="hidden md:flex items-center gap-2">
+              {isLoggedIn ? (
+                <>
+
+                  {/* 3-Lines Account & Quick Actions Menu (next to Notifications) */}
+                  <div ref={profileDropdownRef} className="relative">
+                    <motion.button
+                      type="button"
+                      onClick={() => setShowProfileDropdown((prev) => !prev)}
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.94 }}
+                      aria-label="Open account menu"
+                      className="w-9 h-9 rounded-full flex items-center justify-center bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors"
+                    >
+                      <Menu className="w-[18px] h-[18px]" />
                     </motion.button>
 
-                    {/* Notification Dropdown */}
                     <AnimatePresence>
-                      {showNotificationDropdown && (
+                      {showProfileDropdown && (
                         <motion.div
-                          initial={{ opacity: 0, y: -10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -10 }}
-                          className="absolute right-0 mt-2 w-80 bg-[--color-bg-primary] border border-[--color-border] rounded-lg shadow-2xl overflow-hidden z-50"
+                          initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                          transition={{ duration: 0.16 }}
+                          className="absolute right-0 mt-2 w-60 bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-700 rounded-2xl shadow-2xl py-1.5 z-[100] text-xs"
                         >
-                          <div className="p-3 border-b border-[--color-border] flex items-center justify-between">
-                            <h3 className="font-semibold text-[--color-text-primary]">Recent Messages</h3>
-                            <button
-                              onClick={() => {
-                                setShowNotificationDropdown(false);
-                                navigate('messages');
-                              }}
-                              className="text-xs text-blue-500 hover:text-blue-400"
-                            >
-                              View All
-                            </button>
+                          <div className="px-3.5 py-2.5 border-b border-[#E5EAF2] dark:border-slate-800">
+                            <div className="font-bold text-[#081440] dark:text-white truncate">
+                              {currentUser?.displayName || currentUser?.email?.split('@')[0] || 'FOGSLY Member'}
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                              {currentUser?.email || 'Active session'}
+                            </div>
                           </div>
-                          <div className="max-h-96 overflow-y-auto">
-                            {recentMessages.length === 0 ? (
-                              <div className="p-6 text-center text-[--color-text-secondary] text-sm">
-                                No new messages
-                              </div>
-                            ) : (
-                              recentMessages.map((message) => {
-                                // Handle P2P conversation
-                                if (message.type === 'p2p' && message.otherUser) {
-                                  return (
-                                    <button
-                                      key={message.id}
-                                      onClick={() => {
-                                        setShowNotificationDropdown(false);
-                                        navigate('messages', { selectedUserId: message.otherUser!.id });
-                                      }}
-                                      className="w-full p-3 hover:bg-[--color-bg-secondary] transition-colors flex items-start gap-3 border-b border-[--color-border]"
-                                    >
-                                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold flex-shrink-0">
-                                        {message.otherUser.avatar ? (
-                                          <img src={message.otherUser.avatar} alt={message.otherUser.name} className="w-full h-full rounded-full object-cover" />
-                                        ) : (
-                                          message.otherUser.displayName?.charAt(0)?.toUpperCase() || message.otherUser.name?.charAt(0)?.toUpperCase() || '?'
-                                        )}
-                                      </div>
-                                      <div className="flex-1 text-left overflow-hidden">
-                                        <div className="flex items-center justify-between">
-                                          <p className="font-semibold text-sm text-[--color-text-primary] truncate">
-                                            {message.otherUser.displayName || message.otherUser.name}
-                                          </p>
-                                          <span className="text-xs text-[--color-text-secondary] ml-2 flex-shrink-0">
-                                            {message.unreadCount > 0 && (
-                                              <span className="inline-flex items-center justify-center w-5 h-5 bg-blue-500 rounded-full text-white font-bold text-[10px]">
-                                                {message.unreadCount}
-                                              </span>
-                                            )}
-                                          </span>
-                                        </div>
-                                        <p className="text-xs text-[--color-text-secondary] truncate">
-                                          {message.lastMessage}
-                                        </p>
-                                        <span className="inline-block mt-1 px-2 py-0.5 bg-blue-500/20 text-blue-400 text-[10px] font-semibold rounded-full">
-                                          CHAT
-                                        </span>
-                                      </div>
-                                    </button>
-                                  );
-                                }
-                                
-                                // Handle Brand conversation
-                                if (message.type === 'brand' && message.brandData) {
-                                  return (
-                                    <button
-                                      key={message.id}
-                                      onClick={() => {
-                                        setShowNotificationDropdown(false);
-                                        navigate('messages', { brandId: message.brandData!.brandId });
-                                      }}
-                                      className="w-full p-3 hover:bg-[--color-bg-secondary] transition-colors flex items-start gap-3 border-b border-[--color-border]"
-                                    >
-                                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-pink-600 flex items-center justify-center text-white font-bold flex-shrink-0">
-                                        {message.brandData.brandLogo ? (
-                                          <img src={message.brandData.brandLogo} alt={message.brandData.brandName} className="w-full h-full rounded-full object-cover" />
-                                        ) : (
-                                          message.brandData.brandName.charAt(0).toUpperCase()
-                                        )}
-                                      </div>
-                                      <div className="flex-1 text-left overflow-hidden">
-                                        <div className="flex items-center justify-between">
-                                          <p className="font-semibold text-sm text-[--color-text-primary] truncate">
-                                            {message.brandData.brandName}
-                                          </p>
-                                          <span className="text-xs text-[--color-text-secondary] ml-2 flex-shrink-0">
-                                            {message.unreadCount > 0 && (
-                                              <span className="inline-flex items-center justify-center w-5 h-5 bg-purple-500 rounded-full text-white font-bold text-[10px]">
-                                                {message.unreadCount}
-                                              </span>
-                                            )}
-                                          </span>
-                                        </div>
-                                        <p className="text-xs text-[--color-text-secondary] truncate">
-                                          {message.lastMessage}
-                                        </p>
-                                        <span className="inline-block mt-1 px-2 py-0.5 bg-purple-500/20 text-purple-400 text-[10px] font-semibold rounded-full">
-                                          BRAND
-                                        </span>
-                                      </div>
-                                    </button>
-                                  );
-                                }
-                                
-                                return null;
-                              })
-                            )}
-                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowProfileDropdown(false);
+                              handleProfileClick();
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[#081440] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors text-left font-medium"
+                          >
+                            <UserCircle className="w-4 h-4 text-[#2563EB] dark:text-[#489FFF]" />
+                            <span>Profile</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowProfileDropdown(false);
+                              navigateWithScroll('messages');
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[#081440] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors text-left font-medium"
+                          >
+                            <MessageCircle className="w-4 h-4 text-[#2563EB] dark:text-[#489FFF]" />
+                            <span>Messages</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowProfileDropdown(false);
+                              navigateWithScroll('community');
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[#081440] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors text-left font-medium"
+                          >
+                            <Users className="w-4 h-4 text-[#2563EB] dark:text-[#489FFF]" />
+                            <span>Community</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowProfileDropdown(false);
+                              handleProfileClick();
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[#081440] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors text-left font-medium"
+                          >
+                            <Settings className="w-4 h-4 text-[#2563EB] dark:text-[#489FFF]" />
+                            <span>Settings</span>
+                          </button>
+
+                          <div className="my-1 border-t border-[#E5EAF2] dark:border-slate-800" />
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowProfileDropdown(false);
+                              navigateWithScroll('auth', 'login');
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[#081440] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors text-left font-medium"
+                          >
+                            <ArrowLeftRight className="w-4 h-4 text-[#2563EB] dark:text-[#489FFF]" />
+                            <span>Switch Account</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowProfileDropdown(false);
+                              onLogout();
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors text-left font-semibold"
+                          >
+                            <LogOut className="w-4 h-4" />
+                            <span>Log Out</span>
+                          </button>
                         </motion.div>
                       )}
                     </AnimatePresence>
                   </div>
-
-                  {/* Profile Button - Just show icon without dropdown */}
-                  <motion.button
-                    onClick={handleProfileClick}
-                    whileHover={{ scale: 1.1 }}
-                    whileTap={{ scale: 0.92 }}
-                    className="w-9 h-9 rounded-full flex items-center justify-center bg-[--color-bg-secondary]/70 border border-white/10"
-                  >
-                    <User className="w-5 h-5 text-[--color-text-primary]" />
-                  </motion.button>
-                  <Button variant="ghost" onClick={onLogout}>
-                    <LogOut className="w-4 h-4" /> Log Out
-                  </Button>
                 </>
               ) : (
                 <>
@@ -743,6 +1217,23 @@ export const Header: React.FC<HeaderProps> = ({
                 </>
               )}
             </div>
+
+            {currentRoute && currentRoute !== 'home' && (
+              <motion.button
+                type="button"
+                onClick={() => handleNavClick('home')}
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.96 }}
+                aria-label="Back to landing page"
+                title="Back to landing page"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-[#081440] hover:bg-[#0e205e] dark:bg-[#489FFF] dark:hover:bg-[#3A8EE8] text-white dark:text-[#081440] text-xs font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                <span className="sm:hidden">Back</span>
+                <span className="hidden sm:inline">Back to Home</span>
+              </motion.button>
+            )}
+
             <div className="flex md:hidden items-center gap-1">
               {!isLoggedIn ? (
                 <>
@@ -792,6 +1283,134 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Mobile / Tablet Expandable Global Search Panel */}
+        <AnimatePresence>
+          {showMobileSearchBar && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="lg:hidden border-t border-[#E5EAF2] dark:border-slate-800 bg-white dark:bg-[#0D1527] px-4 py-3 shadow-lg overflow-hidden"
+            >
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  ref={mobileSearchInputRef}
+                  type="text"
+                  value={globalSearchQuery}
+                  onChange={(e) => setGlobalSearchQuery(e.target.value)}
+                  placeholder="Search jobs, community discussions, events..."
+                  className="w-full pl-10 pr-8 py-2 text-xs rounded-full bg-[#F5F7FB] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (globalSearchQuery) setGlobalSearchQuery('');
+                    else setShowMobileSearchBar(false);
+                  }}
+                  aria-label="Close search"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="mt-2.5 max-h-72 overflow-y-auto no-scrollbar divide-y divide-[#E5EAF2] dark:divide-slate-800">
+                {globalSearchResults.jobs.length === 0 &&
+                globalSearchResults.discussions.length === 0 &&
+                globalSearchResults.events.length === 0 ? (
+                  <div className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                    No results found for &ldquo;{globalSearchQuery}&rdquo;.
+                  </div>
+                ) : (
+                  <>
+                    {globalSearchResults.jobs.length > 0 && (
+                      <div className="py-1.5">
+                        <div className="px-1.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Fog Jobs
+                        </div>
+                        {globalSearchResults.jobs.map((job) => (
+                          <button
+                            key={job.id}
+                            type="button"
+                            onClick={() => {
+                              setShowMobileSearchBar(false);
+                              setGlobalSearchQuery('');
+                              navigateWithScroll('fog-jobs');
+                            }}
+                            className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-[#F5F7FB] dark:hover:bg-slate-800"
+                          >
+                            <div className="text-xs font-semibold text-[#081440] dark:text-white truncate">
+                              {job.title}
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate">
+                              {job.companyName} · {job.jobType}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {globalSearchResults.discussions.length > 0 && (
+                      <div className="py-1.5">
+                        <div className="px-1.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Community Discussions
+                        </div>
+                        {globalSearchResults.discussions.map((post) => (
+                          <button
+                            key={post.id}
+                            type="button"
+                            onClick={() => {
+                              setShowMobileSearchBar(false);
+                              setGlobalSearchQuery('');
+                              navigateWithScroll('community');
+                            }}
+                            className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-[#F5F7FB] dark:hover:bg-slate-800"
+                          >
+                            <div className="text-xs font-semibold text-[#081440] dark:text-white truncate">
+                              {post.title || post.content}
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate">
+                              {post.author.name} · {post.category}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {globalSearchResults.events.length > 0 && (
+                      <div className="py-1.5">
+                        <div className="px-1.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Upcoming Events
+                        </div>
+                        {globalSearchResults.events.map((ev) => (
+                          <button
+                            key={ev.id}
+                            type="button"
+                            onClick={() => {
+                              setShowMobileSearchBar(false);
+                              setGlobalSearchQuery('');
+                              navigateWithScroll('events');
+                            }}
+                            className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-[#F5F7FB] dark:hover:bg-slate-800"
+                          >
+                            <div className="text-xs font-semibold text-[#081440] dark:text-white truncate">
+                              {ev.title}
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate">
+                              {ev.date || ev.startDate} · {ev.type}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Mobile Sidebar */}
         <AnimatePresence>
@@ -900,6 +1519,13 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </AnimatePresence>
       </header>
+      <ModulesDropdown
+        visible={showModulesDropdown}
+        navigate={(route) => handleNavClick(route)}
+        onClose={() => setShowModulesDropdown(false)}
+        onMouseEnter={openModulesMenu}
+        onMouseLeave={closeModulesMenuDelayed}
+      />
       <div className="h-16" />
 
       {/* Mobile Bottom Navigation */}
@@ -909,27 +1535,23 @@ export const Header: React.FC<HeaderProps> = ({
             style={{ paddingBottom: 'max(8px, env(safe-area-inset-bottom))' }}>
             <div className="flex items-center justify-around">
               {bottomNavItems.map((item) => {
-                const isActive = currentRoute === item.route ||
-                  (item.isMessagesButton && (currentRoute === 'messages' || currentRoute === 'brand-messages'));
+                const isActive =
+                  currentRoute === item.route ||
+                  (item.route === 'fog-jobs' && currentRoute === 'jobs');
 
                 return (
                   <motion.button
                     key={item.route}
-                    onClick={() => handleBottomNavClick(item.route, item.authRequired)}
+                    onClick={() => handleBottomNavClick(item.route)}
                     whileTap={{ scale: 0.9 }}
-                    disabled={item.isMessagesButton && brandLoading}
                     className={`flex flex-col items-center gap-1 px-3 py-2 rounded-lg transition-colors min-w-[60px] ${isActive
                       ? 'text-[--color-primary] bg-[--color-primary]/10'
                       : 'text-[--color-text-secondary] hover:text-[--color-primary] hover:bg-[--color-bg-secondary]/50'
-                      } ${item.isMessagesButton && brandLoading ? 'opacity-50' : ''}`}
+                      }`}
                   >
                     <div className={`transition-transform ${isActive ? 'scale-110' : ''}`}>
                       <div className={`w-5 h-5 ${isActive ? 'text-[--color-primary]' : ''}`}>
-                        {item.isMessagesButton && brandLoading ? (
-                          <Loader2 className="w-5 h-5 animate-spin" />
-                        ) : (
-                          item.icon
-                        )}
+                        {item.icon}
                       </div>
                     </div>
                     <span className={`text-xs font-medium ${isActive ? 'text-[--color-primary]' : ''}`}>

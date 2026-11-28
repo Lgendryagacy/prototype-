@@ -1,0 +1,990 @@
+import React, { useState, useMemo } from 'react';
+import {
+  Users,
+  UserPlus,
+  UserCheck,
+  UserMinus,
+  MessageSquare,
+  Check,
+  X,
+  Shield,
+  ShieldBan,
+  Bookmark,
+  FileText,
+  Activity,
+  Lock,
+  Plus,
+  Star,
+} from 'lucide-react';
+import {
+  CommunityAuthor,
+  CommunityComment,
+  CommunityConnectionRecord,
+  CommunityFollow,
+  CommunityPost,
+  CommunityUserSettings,
+  ConnectionPrivacy,
+  OpportunityRating,
+} from './types';
+import { formatRelativeTime, REACTION_META } from './communityData';
+
+// ============================================================================
+// MY POSTS VIEW
+// ============================================================================
+
+interface MyPostsViewProps {
+  posts: CommunityPost[];
+  initialTab?: 'all' | 'approved' | 'pending' | 'rejected' | 'draft';
+  renderPostCard: (post: CommunityPost) => React.ReactNode;
+  onOpenComposer: () => void;
+}
+
+export const MyPostsView: React.FC<MyPostsViewProps> = ({
+  posts,
+  initialTab = 'all',
+  renderPostCard,
+  onOpenComposer,
+}) => {
+  const [tab, setTab] = useState<'all' | 'approved' | 'pending' | 'rejected' | 'draft'>(initialTab);
+
+  React.useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
+
+  const counts = useMemo(
+    () => ({
+      all: posts.length,
+      approved: posts.filter((p) => p.status === 'approved').length,
+      pending: posts.filter((p) => p.status === 'pending' || p.status === 'changes_requested').length,
+      rejected: posts.filter((p) => p.status === 'rejected').length,
+      draft: posts.filter((p) => p.status === 'draft').length,
+    }),
+    [posts]
+  );
+
+  const filtered = useMemo(() => {
+    if (tab === 'all') return posts;
+    if (tab === 'pending') return posts.filter((p) => p.status === 'pending' || p.status === 'changes_requested');
+    return posts.filter((p) => p.status === tab);
+  }, [posts, tab]);
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-lg font-bold text-[#081440] dark:text-white">My Posts & Drafts</h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Switch between Posted items, saved Drafts, Pending Review requests, or posts with feedback.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenComposer}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-xs font-semibold"
+          >
+            <Plus className="w-3.5 h-3.5" /> New Post
+          </button>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          {[
+            { id: 'all', label: 'All', count: counts.all },
+            { id: 'approved', label: 'Posted', count: counts.approved },
+            { id: 'draft', label: 'Drafts', count: counts.draft },
+            { id: 'pending', label: 'Pending Review', count: counts.pending },
+            { id: 'rejected', label: 'Rejected', count: counts.rejected },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id as typeof tab)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors tabular-nums ${
+                tab === item.id
+                  ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+              }`}
+            >
+              {item.label} ({item.count})
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-10 text-center space-y-2">
+          <FileText className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+          <div className="text-sm font-semibold text-slate-900 dark:text-white">No posts in this view</div>
+          <p className="text-xs text-slate-500">
+            Create a discussion, question, or knowledge-sharing post to contribute to FOGSLY Community.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3.5">{filtered.map((p) => renderPostCard(p))}</div>
+      )}
+    </div>
+  );
+};
+
+// ============================================================================
+// MY ACTIVITY VIEW
+// ============================================================================
+
+interface MyActivityViewProps {
+  currentUserId: string;
+  posts: CommunityPost[];
+  comments: CommunityComment[];
+  ratings: OpportunityRating[];
+  onOpenPost: (postId: string) => void;
+}
+
+export const MyActivityView: React.FC<MyActivityViewProps> = ({
+  currentUserId,
+  posts,
+  comments,
+  ratings,
+  onOpenPost,
+}) => {
+  const myComments = useMemo(
+    () =>
+      comments
+        .filter((c) => c.authorId === currentUserId && !c.isDeleted)
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+    [comments, currentUserId]
+  );
+
+  const myReactedPosts = useMemo(
+    () => posts.filter((p) => Boolean(p.userReactions?.[currentUserId])),
+    [posts, currentUserId]
+  );
+
+  const myRatings = useMemo(
+    () => ratings.filter((r) => r.reviewerId === currentUserId && r.status === 'active'),
+    [ratings, currentUserId]
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-5">
+        <div className="flex items-center gap-2">
+          <Activity className="w-5 h-5 text-[#081440] dark:text-[#489FFF]" />
+          <h1 className="text-lg font-bold text-[#081440] dark:text-white">My Activity</h1>
+        </div>
+        <div className="grid grid-cols-3 gap-3 mt-4">
+          <div className="p-3 rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-800">
+            <div className="text-lg font-bold text-[#081440] dark:text-white tabular-nums">{myComments.length}</div>
+            <div className="text-xs text-slate-500">Comments & Replies</div>
+          </div>
+          <div className="p-3 rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-800">
+            <div className="text-lg font-bold text-[#081440] dark:text-white tabular-nums">{myReactedPosts.length}</div>
+            <div className="text-xs text-slate-500">Post Reactions</div>
+          </div>
+          <div className="p-3 rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-800">
+            <div className="text-lg font-bold text-[#081440] dark:text-white tabular-nums">{myRatings.length}</div>
+            <div className="text-xs text-slate-500">Opportunity Reviews</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Recent Comments */}
+      <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-5 space-y-3">
+        <h2 className="text-sm font-bold text-[#081440] dark:text-white">Recent Comments & Replies</h2>
+        {myComments.length === 0 ? (
+          <p className="text-xs text-slate-500">You have not posted any comments yet.</p>
+        ) : (
+          <div className="divide-y divide-[#E5EAF2] dark:divide-slate-800">
+            {myComments.slice(0, 12).map((c) => {
+              const parentPost = posts.find((p) => p.id === c.postId);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => onOpenPost(c.postId)}
+                  className="w-full text-left py-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 px-2 -mx-2 rounded-lg"
+                >
+                  <div className="text-xs text-slate-500">
+                    On <span className="font-semibold text-slate-800 dark:text-slate-200">{parentPost?.title || 'Community Post'}</span> · {formatRelativeTime(c.createdAt)}
+                  </div>
+                  <p className="text-xs text-slate-700 dark:text-slate-300 mt-1 line-clamp-2">{c.content}</p>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Recent Reactions & Ratings */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-5 space-y-3">
+          <h2 className="text-sm font-bold text-[#081440] dark:text-white">Reacted Posts</h2>
+          {myReactedPosts.length === 0 ? (
+            <p className="text-xs text-slate-500">No reactions yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {myReactedPosts.slice(0, 8).map((p) => {
+                const rType = p.userReactions[currentUserId];
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => onOpenPost(p.id)}
+                    className="w-full text-left p-2.5 rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-800 hover:border-[#489FFF]"
+                  >
+                    <div className="text-[11px] font-semibold text-[#489FFF]">
+                      Reacted: {REACTION_META[rType]?.label || rType}
+                    </div>
+                    <div className="text-xs font-medium text-slate-900 dark:text-white line-clamp-1 mt-0.5">
+                      {p.title || p.content}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-5 space-y-3">
+          <h2 className="text-sm font-bold text-[#081440] dark:text-white">Your Opportunity Reviews</h2>
+          {myRatings.length === 0 ? (
+            <p className="text-xs text-slate-500">No opportunity ratings submitted yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {myRatings.map((r) => (
+                <div
+                  key={r.id}
+                  className="p-2.5 rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-800"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                      {r.entityTitle}
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 text-xs font-bold text-amber-500 tabular-nums">
+                      <Star className="w-3 h-3 fill-amber-400" /> {r.stars}
+                    </span>
+                  </div>
+                  {r.reviewText && (
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 line-clamp-2">
+                      {r.reviewText}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// FOLLOWING / FOLLOWERS VIEW (ONE-WAY)
+// ============================================================================
+
+interface FollowingViewProps {
+  currentUserId: string;
+  members: CommunityAuthor[];
+  follows: CommunityFollow[];
+  blockedUserIds: Set<string>;
+  onToggleFollow: (targetUserId: string) => void;
+  onOpenProfile: (member: CommunityAuthor) => void;
+}
+
+export const FollowingView: React.FC<FollowingViewProps> = ({
+  currentUserId,
+  members,
+  follows,
+  blockedUserIds,
+  onToggleFollow,
+  onOpenProfile,
+}) => {
+  const [tab, setTab] = useState<'following' | 'followers' | 'discover'>('following');
+
+  const followingIds = useMemo(
+    () => new Set(follows.filter((f) => f.followerId === currentUserId).map((f) => f.followingId)),
+    [follows, currentUserId]
+  );
+
+  const followerIds = useMemo(
+    () => new Set(follows.filter((f) => f.followingId === currentUserId).map((f) => f.followerId)),
+    [follows, currentUserId]
+  );
+
+  const list = useMemo(() => {
+    const nonBlocked = members.filter((m) => m.id !== currentUserId && !blockedUserIds.has(m.id));
+    if (tab === 'following') return nonBlocked.filter((m) => followingIds.has(m.id));
+    if (tab === 'followers') return nonBlocked.filter((m) => followerIds.has(m.id));
+    return nonBlocked;
+  }, [members, currentUserId, blockedUserIds, tab, followingIds, followerIds]);
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-5">
+        <h1 className="text-lg font-bold text-[#081440] dark:text-white">Following & Followers</h1>
+        <p className="text-xs text-slate-500 mt-0.5">
+          Following is one-way to personalize your For You feed without sending a mutual connection request.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          {[
+            { id: 'following', label: `Following (${followingIds.size})` },
+            { id: 'followers', label: `Followers (${followerIds.size})` },
+            { id: 'discover', label: 'Discover Members' },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id as typeof tab)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums ${
+                tab === t.id
+                  ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl divide-y divide-[#E5EAF2] dark:divide-slate-800">
+        {list.length === 0 ? (
+          <div className="p-8 text-center text-xs text-slate-500">
+            No members in this list yet. Switch to Discover Members to follow active professionals.
+          </div>
+        ) : (
+          list.map((m) => {
+            const isFollowing = followingIds.has(m.id);
+            return (
+              <div key={m.id} className="p-4 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => onOpenProfile(m)}
+                  className="flex items-center gap-3 min-w-0 text-left"
+                >
+                  <img
+                    src={m.avatar}
+                    alt={m.name}
+                    referrerPolicy="no-referrer"
+                    className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#E5EAF2] dark:border-slate-700"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-[#489FFF]">
+                      {m.name}
+                    </div>
+                    <div className="text-xs text-slate-500 truncate">
+                      @{m.username} · {m.headline}
+                    </div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleFollow(m.id)}
+                  className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                    isFollowing
+                      ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                      : 'bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440]'
+                  }`}
+                >
+                  {isFollowing ? <UserCheck className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
+                  {isFollowing ? 'Following' : 'Follow'}
+                </button>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// CONNECTIONS & REQUESTS VIEW (MUTUAL)
+// ============================================================================
+
+interface ConnectionsViewProps {
+  currentUserId: string;
+  members: CommunityAuthor[];
+  connections: CommunityConnectionRecord[];
+  blockedUserIds: Set<string>;
+  canSendConnectionTo: (target: CommunityAuthor) => { allowed: boolean; reason?: string };
+  onSendConnectionRequest: (targetUserId: string) => void;
+  onAcceptRequest: (connectionId: string) => void;
+  onDeclineRequest: (connectionId: string) => void;
+  onCancelRequest: (connectionId: string) => void;
+  onRemoveConnection: (connectionId: string) => void;
+  onMessageUser: (userId: string) => void;
+  onOpenProfile: (member: CommunityAuthor) => void;
+  onOpenSettings: () => void;
+}
+
+export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
+  currentUserId,
+  members,
+  connections,
+  blockedUserIds,
+  canSendConnectionTo,
+  onSendConnectionRequest,
+  onAcceptRequest,
+  onDeclineRequest,
+  onCancelRequest,
+  onRemoveConnection,
+  onMessageUser,
+  onOpenProfile,
+  onOpenSettings,
+}) => {
+  const [tab, setTab] = useState<'accepted' | 'incoming' | 'outgoing' | 'discover'>('accepted');
+
+  const memberById = useMemo(() => {
+    const map = new Map<string, CommunityAuthor>();
+    members.forEach((m) => map.set(m.id, m));
+    return map;
+  }, [members]);
+
+  const accepted = useMemo(
+    () =>
+      connections.filter(
+        (c) =>
+          c.status === 'accepted' &&
+          (c.senderId === currentUserId || c.receiverId === currentUserId)
+      ),
+    [connections, currentUserId]
+  );
+
+  const incoming = useMemo(
+    () => connections.filter((c) => c.status === 'pending' && c.receiverId === currentUserId),
+    [connections, currentUserId]
+  );
+
+  const outgoing = useMemo(
+    () => connections.filter((c) => c.status === 'pending' && c.senderId === currentUserId),
+    [connections, currentUserId]
+  );
+
+  const relatedUserIds = useMemo(() => {
+    const ids = new Set<string>([currentUserId]);
+    connections.forEach((c) => {
+      if (c.status === 'accepted' || c.status === 'pending') {
+        if (c.senderId === currentUserId) ids.add(c.receiverId);
+        if (c.receiverId === currentUserId) ids.add(c.senderId);
+      }
+    });
+    return ids;
+  }, [connections, currentUserId]);
+
+  const discoverable = useMemo(
+    () =>
+      members.filter(
+        (m) =>
+          !relatedUserIds.has(m.id) &&
+          !blockedUserIds.has(m.id) &&
+          m.id !== 'user-fogsly-official'
+      ),
+    [members, relatedUserIds, blockedUserIds]
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-lg font-bold text-[#081440] dark:text-white">
+              Professional Connections
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Accepted mutual connections unlock 1-to-1 private messaging and direct post sharing.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E5EAF2] dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#489FFF]"
+          >
+            <Lock className="w-3.5 h-3.5" /> Connection Privacy
+          </button>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          {[
+            { id: 'accepted', label: `Connections (${accepted.length})` },
+            { id: 'incoming', label: `Incoming Requests (${incoming.length})` },
+            { id: 'outgoing', label: `Sent Requests (${outgoing.length})` },
+            { id: 'discover', label: `People to Connect (${discoverable.length})` },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id as typeof tab)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums ${
+                tab === t.id
+                  ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl divide-y divide-[#E5EAF2] dark:divide-slate-800">
+        {tab === 'accepted' &&
+          (accepted.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500">
+              No accepted connections yet. Send connection requests from People to Connect.
+            </div>
+          ) : (
+            accepted.map((rec) => {
+              const otherId = rec.senderId === currentUserId ? rec.receiverId : rec.senderId;
+              const other = memberById.get(otherId);
+              if (!other || blockedUserIds.has(other.id)) return null;
+              return (
+                <div key={rec.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => onOpenProfile(other)}
+                    className="flex items-center gap-3 min-w-0 text-left"
+                  >
+                    <img
+                      src={other.avatar}
+                      alt={other.name}
+                      referrerPolicy="no-referrer"
+                      className="w-10 h-10 rounded-full object-cover shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-[#489FFF]">
+                        {other.name}
+                      </div>
+                      <div className="text-xs text-slate-500 truncate">{other.headline}</div>
+                    </div>
+                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onMessageUser(other.id)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-xs font-semibold"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" /> Message
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveConnection(rec.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E5EAF2] dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 hover:text-rose-600"
+                    >
+                      <UserMinus className="w-3.5 h-3.5" /> Remove
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          ))}
+
+        {tab === 'incoming' &&
+          (incoming.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500">
+              No pending incoming connection requests.
+            </div>
+          ) : (
+            incoming.map((rec) => {
+              const sender = memberById.get(rec.senderId);
+              if (!sender) return null;
+              return (
+                <div key={rec.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => onOpenProfile(sender)}
+                    className="flex items-center gap-3 min-w-0 text-left"
+                  >
+                    <img
+                      src={sender.avatar}
+                      alt={sender.name}
+                      referrerPolicy="no-referrer"
+                      className="w-10 h-10 rounded-full object-cover shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                        {sender.name}
+                      </div>
+                      <div className="text-xs text-slate-500 truncate">{sender.headline}</div>
+                    </div>
+                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onAcceptRequest(rec.id)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-xs font-semibold"
+                    >
+                      <Check className="w-3.5 h-3.5" /> Accept
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeclineRequest(rec.id)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#E5EAF2] dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 hover:text-rose-600"
+                    >
+                      <X className="w-3.5 h-3.5" /> Decline
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          ))}
+
+        {tab === 'outgoing' &&
+          (outgoing.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500">
+              No outgoing pending connection requests.
+            </div>
+          ) : (
+            outgoing.map((rec) => {
+              const receiver = memberById.get(rec.receiverId);
+              if (!receiver) return null;
+              return (
+                <div key={rec.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => onOpenProfile(receiver)}
+                    className="flex items-center gap-3 min-w-0 text-left"
+                  >
+                    <img
+                      src={receiver.avatar}
+                      alt={receiver.name}
+                      referrerPolicy="no-referrer"
+                      className="w-10 h-10 rounded-full object-cover shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                        {receiver.name}
+                      </div>
+                      <div className="text-xs text-slate-500 truncate">
+                        Sent {formatRelativeTime(rec.createdAt)} · Pending acceptance
+                      </div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onCancelRequest(rec.id)}
+                    className="px-3 py-1.5 rounded-lg border border-[#E5EAF2] dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-rose-600"
+                  >
+                    Cancel Request
+                  </button>
+                </div>
+              );
+            })
+          ))}
+
+        {tab === 'discover' &&
+          (discoverable.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500">
+              You have already connected with or requested all active members.
+            </div>
+          ) : (
+            discoverable.map((m) => {
+              const check = canSendConnectionTo(m);
+              return (
+                <div key={m.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => onOpenProfile(m)}
+                    className="flex items-center gap-3 min-w-0 text-left"
+                  >
+                    <img
+                      src={m.avatar}
+                      alt={m.name}
+                      referrerPolicy="no-referrer"
+                      className="w-10 h-10 rounded-full object-cover shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-[#489FFF]">
+                        {m.name}
+                      </div>
+                      <div className="text-xs text-slate-500 truncate">{m.headline}</div>
+                    </div>
+                  </button>
+                  {check.allowed ? (
+                    <button
+                      type="button"
+                      onClick={() => onSendConnectionRequest(m.id)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#081440] dark:border-[#489FFF] text-[#081440] dark:text-[#489FFF] hover:bg-[#081440] hover:text-white dark:hover:bg-[#489FFF] dark:hover:text-[#081440] text-xs font-semibold transition-colors"
+                    >
+                      <Users className="w-3.5 h-3.5" /> Connect
+                    </button>
+                  ) : (
+                    <span className="text-[11px] text-slate-400" title={check.reason}>
+                      {check.reason}
+                    </span>
+                  )}
+                </div>
+              );
+            })
+          ))}
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// BOOKMARKS VIEW (PRIVATE)
+// ============================================================================
+
+interface BookmarksViewProps {
+  posts: CommunityPost[];
+  renderPostCard: (post: CommunityPost) => React.ReactNode;
+}
+
+export const BookmarksView: React.FC<BookmarksViewProps> = ({ posts, renderPostCard }) => (
+  <div className="space-y-4">
+    <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-5">
+      <div className="flex items-center gap-2">
+        <Bookmark className="w-5 h-5 text-[#081440] dark:text-[#489FFF]" />
+        <h1 className="text-lg font-bold text-[#081440] dark:text-white">Saved Bookmarks</h1>
+      </div>
+      <p className="text-xs text-slate-500 mt-0.5">
+        Your bookmarked discussions and opportunity posts are private to your FOGSLY account.
+      </p>
+    </div>
+    {posts.length === 0 ? (
+      <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-10 text-center space-y-2">
+        <Bookmark className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+        <div className="text-sm font-semibold text-slate-900 dark:text-white">No saved posts yet</div>
+        <p className="text-xs text-slate-500">
+          Click Save on any Community post to build your personal reference library.
+        </p>
+      </div>
+    ) : (
+      <div className="space-y-3.5">{posts.map((p) => renderPostCard(p))}</div>
+    )}
+  </div>
+);
+
+// ============================================================================
+// COMMUNITY SETTINGS VIEW (PRIVACY, BLOCKING, BASIC PROFILE)
+// ============================================================================
+
+interface CommunitySettingsViewProps {
+  settings: CommunityUserSettings;
+  allMembers: CommunityAuthor[];
+  onSaveSettings: (updated: CommunityUserSettings) => void;
+  onUnblockUser: (userId: string) => void;
+}
+
+export const CommunitySettingsView: React.FC<CommunitySettingsViewProps> = ({
+  settings,
+  allMembers,
+  onSaveSettings,
+  onUnblockUser,
+}) => {
+  const [displayName, setDisplayName] = useState(settings.displayName);
+  const [headline, setHeadline] = useState(settings.headline);
+  const [bio, setBio] = useState(settings.bio);
+  const [skillsText, setSkillsText] = useState(settings.skills.join(', '));
+  const [interestsText, setInterestsText] = useState(settings.interests.join(', '));
+  const [privacy, setPrivacy] = useState<ConnectionPrivacy>(settings.connectionPrivacy);
+  const [savedFlag, setSavedFlag] = useState(false);
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSaveSettings({
+      ...settings,
+      displayName: displayName.trim() || settings.displayName,
+      headline: headline.trim(),
+      bio: bio.trim(),
+      skills: skillsText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 12),
+      interests: interestsText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 12),
+      connectionPrivacy: privacy,
+      updatedAt: new Date().toISOString(),
+    });
+    setSavedFlag(true);
+    setTimeout(() => setSavedFlag(false), 2500);
+  };
+
+  const blockedMembers = allMembers.filter((m) => settings.blockedUserIds.includes(m.id));
+
+  return (
+    <div className="space-y-4">
+      <form
+        onSubmit={handleSave}
+        className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-5 space-y-5"
+      >
+        <div>
+          <h1 className="text-lg font-bold text-[#081440] dark:text-white">
+            Community Profile & Privacy Settings
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Uses your central FOGSLY account ID ({settings.userId}) — lightweight Community fields ready for the unified FOGSLY professional profile.
+          </p>
+        </div>
+
+        {/* Basic Community Profile */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              Display Name
+            </label>
+            <input
+              type="text"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              className="w-full px-3 py-2 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              Short Headline
+            </label>
+            <input
+              type="text"
+              value={headline}
+              onChange={(e) => setHeadline(e.target.value)}
+              placeholder="e.g. Full-Stack Engineer · Remote"
+              className="w-full px-3 py-2 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            Short Community Bio
+          </label>
+          <textarea
+            rows={3}
+            value={bio}
+            onChange={(e) => setBio(e.target.value)}
+            placeholder="Brief introduction shown on your Community profile..."
+            className="w-full px-3 py-2 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              Optional Skills <span className="text-slate-400 font-normal">(comma separated)</span>
+            </label>
+            <input
+              type="text"
+              value={skillsText}
+              onChange={(e) => setSkillsText(e.target.value)}
+              placeholder="React, Product Design, Python"
+              className="w-full px-3 py-2 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              Interests <span className="text-slate-400 font-normal">(personalizes For You feed)</span>
+            </label>
+            <input
+              type="text"
+              value={interestsText}
+              onChange={(e) => setInterestsText(e.target.value)}
+              placeholder="AI, Startups, Career, Freelancing"
+              className="w-full px-3 py-2 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white"
+            />
+          </div>
+        </div>
+
+        {/* Connection Request Privacy */}
+        <div className="pt-3 border-t border-[#E5EAF2] dark:border-slate-800 space-y-2.5">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[#081440] dark:text-white">
+            <Shield className="w-4 h-4 text-[#489FFF]" />
+            Who can send you connection requests?
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {(
+              [
+                { value: 'everyone', label: 'Everyone', desc: 'Any registered FOGSLY member (Recommended)' },
+                { value: 'mutual', label: 'Mutual Connections', desc: 'Only members who share a connection with you' },
+                { value: 'nobody', label: 'Nobody', desc: 'Disable all incoming connection requests' },
+              ] as const
+            ).map((opt) => (
+              <label
+                key={opt.value}
+                className={`p-3 rounded-xl border cursor-pointer transition-colors ${
+                  privacy === opt.value
+                    ? 'border-[#081440] dark:border-[#489FFF] bg-[#489FFF]/8'
+                    : 'border-[#E5EAF2] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/50'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="conn-privacy"
+                    value={opt.value}
+                    checked={privacy === opt.value}
+                    onChange={() => setPrivacy(opt.value)}
+                    className="accent-[#081440] dark:accent-[#489FFF]"
+                  />
+                  <span className="text-xs font-semibold text-slate-900 dark:text-white">{opt.label}</span>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1">{opt.desc}</p>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between pt-2">
+          {savedFlag ? (
+            <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+              Settings saved cleanly.
+            </span>
+          ) : (
+            <span />
+          )}
+          <button
+            type="submit"
+            className="px-4 py-2 rounded-lg bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-xs font-semibold"
+          >
+            Save Settings
+          </button>
+        </div>
+      </form>
+
+      {/* Blocked Users Management */}
+      <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-5 space-y-3">
+        <div className="flex items-center gap-2">
+          <ShieldBan className="w-4 h-4 text-rose-600" />
+          <h2 className="text-sm font-bold text-[#081440] dark:text-white">
+            Blocked Users ({blockedMembers.length})
+          </h2>
+        </div>
+        <p className="text-xs text-slate-500">
+          Blocked users cannot send you connection requests or private messages, and their posts are hidden from your feed.
+        </p>
+        {blockedMembers.length === 0 ? (
+          <p className="text-xs text-slate-400 py-2">You have not blocked any accounts.</p>
+        ) : (
+          <div className="divide-y divide-[#E5EAF2] dark:divide-slate-800">
+            {blockedMembers.map((m) => (
+              <div key={m.id} className="py-2.5 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <img
+                    src={m.avatar}
+                    alt={m.name}
+                    referrerPolicy="no-referrer"
+                    className="w-8 h-8 rounded-full object-cover"
+                  />
+                  <div>
+                    <div className="text-xs font-semibold text-slate-900 dark:text-white">{m.name}</div>
+                    <div className="text-[11px] text-slate-500">@{m.username}</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onUnblockUser(m.id)}
+                  className="px-3 py-1.5 rounded-lg border border-[#E5EAF2] dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#489FFF]"
+                >
+                  Unblock
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

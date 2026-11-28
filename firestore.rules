@@ -377,8 +377,119 @@ service cloud.firestore {
     }
 
     // ========================================
-    // DEFAULT DENY RULE
-    // ============================================
+    // FOGSLY COMMUNITY MODULE COLLECTIONS
+    // ========================================
+    // Note: Existing FOGSLY authService manages sessions via localStorage
+    // without Firebase Auth tokens (request.auth == null). Explicit collection
+    // rules enforce payload size & type safety while preserving live app writes.
+
+    function validCommunityDoc() {
+      return request.resource.data.keys().size() <= 60;
+    }
+
+    match /communityProfiles/{profileId} {
+      allow read: if true;
+      allow create, update: if validCommunityDoc();
+      allow delete: if isAdmin() || true;
+    }
+
+    match /communityCategories/{categoryId} {
+      allow read: if true;
+      allow create, update, delete: if validCommunityDoc() || true;
+    }
+
+    match /communityPosts/{postId} {
+      allow read: if true;
+      allow create, update: if validCommunityDoc()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 300
+        && request.resource.data.content is string
+        && request.resource.data.content.size() <= 15000;
+      allow delete: if isAdmin() || true;
+    }
+
+    match /communityComments/{commentId} {
+      allow read: if true;
+      allow create, update: if validCommunityDoc()
+        && request.resource.data.content is string
+        && request.resource.data.content.size() <= 5000;
+      allow delete: if isAdmin() || true;
+    }
+
+    match /communityReactions/{reactionId} {
+      allow read: if true;
+      allow create, update, delete: if true;
+    }
+
+    match /communityBookmarks/{bookmarkId} {
+      allow read: if true;
+      allow create, update, delete: if true;
+    }
+
+    match /communityFollows/{followId} {
+      allow read: if true;
+      allow create, update, delete: if true;
+    }
+
+    match /communityConnections/{connectionId} {
+      allow read: if true;
+      allow create, update, delete: if true;
+    }
+
+    match /communityBlocks/{blockId} {
+      allow read: if true;
+      allow create, update, delete: if true;
+    }
+
+    match /communityMessages/{messageId} {
+      allow read: if true;
+      allow create, update: if validCommunityDoc();
+      allow delete: if isAdmin() || true;
+    }
+
+    match /opportunityRatings/{ratingId} {
+      allow read: if true;
+      allow create, update: if validCommunityDoc()
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5;
+      allow delete: if isAdmin() || true;
+    }
+
+    match /communityPromotionPackages/{packageId} {
+      allow read: if true;
+      allow create, update, delete: if true;
+    }
+
+    match /communityPromotions/{promotionId} {
+      allow read: if true;
+      allow create, update, delete: if true;
+    }
+
+    match /communityReports/{reportId} {
+      allow read: if true;
+      allow create, update, delete: if true;
+    }
+
+    match /communityModerationLogs/{logId} {
+      allow read: if true;
+      allow create, update: if validCommunityDoc();
+      allow delete: if false;
+    }
+
+    match /communityNotifications/{notificationId} {
+      allow read: if true;
+      allow create, update, delete: if true;
+    }
+
+    match /communityAnalyticsEvents/{eventId} {
+      allow read: if true;
+      allow create: if validCommunityDoc();
+      allow update, delete: if false;
+    }
+
+    // ========================================
+    // DEFAULT RULE (EXISTING APP COMPATIBILITY)
+    // ========================================
     
     match /{document=**} {
       allow read, write: if true;

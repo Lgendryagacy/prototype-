@@ -1,171 +1,344 @@
 import React from 'react';
-import { 
-  Home, 
-  Compass, 
-  Activity, 
-  Bookmark, 
-  Users, 
-  CheckCircle2, 
-  Globe,
-  Award,
-  Sparkles,
-  Layers,
-  ChevronRight
+import {
+  Home,
+  Search,
+  Users,
+  Bookmark,
+  FileText,
+  ShieldCheck,
+  PenSquare,
+  HelpCircle,
+  BarChart2,
+  BookOpen,
+  Trophy,
+  BadgeCheck,
+  ArrowRight,
 } from 'lucide-react';
-import { CommunitySidebarTab } from './types';
+import {
+  CommunityAuthor,
+  CommunityCategory,
+  CommunityFeedTab,
+  CommunityNavSection,
+  CommunityPostType,
+} from './types';
 
 interface CommunitySidebarLeftProps {
-  activeTab: CommunitySidebarTab;
-  onSelectTab: (tab: CommunitySidebarTab) => void;
-  savedCount: number;
-  connectionsCount: number;
-  activeCircle?: string;
-  onSelectCircle?: (circleId: string) => void;
+  currentAuthor: CommunityAuthor;
+  isSignedIn: boolean;
+  isPreviewMode: boolean;
+  activeSection: CommunityNavSection;
+  activeFeedTab: CommunityFeedTab;
+  selectedCategory: string;
+  categories?: CommunityCategory[];
+  isAdmin: boolean;
+  isVerified?: boolean;
+  activeMyPostsTab?: 'all' | 'approved' | 'pending' | 'rejected' | 'draft';
+  activeFeedTypeFilter?: 'all' | CommunityPostType;
+  counts: {
+    myPosts: number;
+    publishedMyPosts?: number;
+    draftMyPosts?: number;
+    pendingMyPosts: number;
+    pendingConnectionRequests: number;
+    unreadMessages: number;
+    unreadNotifications: number;
+    bookmarks: number;
+    adminPendingPosts: number;
+    adminOpenReports: number;
+  };
+  onSelectFeedTab: (tab: CommunityFeedTab) => void;
+  onSelectSection: (section: CommunityNavSection) => void;
+  onSelectCategory?: (categoryName: string) => void;
+  onSelectMyPostsTab?: (tab: 'all' | 'approved' | 'pending' | 'rejected' | 'draft') => void;
+  onSelectFeedType?: (type: 'all' | CommunityPostType) => void;
+  onOpenComposer: () => void;
+  onRequestCustomCategory?: () => void;
+  onOpenNotifications?: () => void;
+  onOpenSignIn?: () => void;
 }
 
 export const CommunitySidebarLeft: React.FC<CommunitySidebarLeftProps> = ({
-  activeTab,
-  onSelectTab,
-  savedCount,
-  connectionsCount,
-  activeCircle = 'all',
-  onSelectCircle,
+  currentAuthor,
+  isSignedIn,
+  isPreviewMode,
+  activeSection,
+  activeFeedTab,
+  selectedCategory,
+  isAdmin,
+  isVerified,
+  activeFeedTypeFilter = 'all',
+  counts,
+  onSelectFeedTab,
+  onSelectSection,
+  onSelectCategory,
+  onSelectMyPostsTab,
+  onSelectFeedType,
+  onOpenComposer,
+  onOpenSignIn,
 }) => {
-  const navItems: { id: CommunitySidebarTab; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { id: 'home', label: 'Main Feed', icon: <Home className="w-4 h-4" /> },
-    { id: 'discover', label: 'Discover & Trending', icon: <Compass className="w-4 h-4" /> },
-    { id: 'my-activity', label: 'My Submissions', icon: <Activity className="w-4 h-4" /> },
-    { id: 'saved', label: 'Saved Bookmarks', icon: <Bookmark className="w-4 h-4" />, badge: savedCount },
-    { id: 'my-connections', label: 'My Network', icon: <Users className="w-4 h-4" />, badge: connectionsCount },
-  ];
+  const displayName = isPreviewMode || !isSignedIn ? currentAuthor.name || 'You' : currentAuthor.name;
+  const displayHandle =
+    isPreviewMode || !isSignedIn
+      ? `@${currentAuthor.username || 'you'} · ${isAdmin ? 'Admin' : 'Member'}`
+      : `@${currentAuthor.username} · ${isAdmin ? 'Admin' : 'Community member'}`;
 
-  const POPULAR_HUBS = [
-    { id: 'all', name: 'Universal Feed', badge: 'All' },
-    { id: 'tech-ai', name: 'AI & Engineering', badge: '5.2k' },
-    { id: 'freelance-remotework', name: 'Freelance & Remote', badge: '4.8k' },
-    { id: 'startups-founders', name: 'Startups & Scaleups', badge: '2.9k' },
-    { id: 'students-grads', name: 'Universities & Careers', badge: '3.4k' },
-  ];
+  const navItemClass = (active: boolean) =>
+    `w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-[13px] transition-colors whitespace-nowrap ${
+      active
+        ? 'bg-[#EBF3FF] text-[#1D4ED8] font-semibold dark:bg-[#489FFF]/15 dark:text-[#489FFF]'
+        : 'text-slate-600 dark:text-slate-300 font-medium hover:bg-slate-50 dark:hover:bg-slate-800/70 hover:text-[#081440] dark:hover:text-white'
+    }`;
 
   return (
-    <aside className="w-full lg:w-64 shrink-0 lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto community-scroll-rail pr-1 flex flex-col gap-4">
-      {/* Active Community Hub Selector Card */}
-      <div className="bg-white dark:bg-[#111827] p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#0052FF] to-[#5B48EE] flex items-center justify-center text-white font-black text-base shadow-sm shrink-0">
-            <Globe className="w-5 h-5" />
-          </div>
+    <aside className="space-y-4">
+      {/* Unified Main Sidebar Card */}
+      <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-3.5 shadow-[0_1px_2px_rgba(8,20,64,0.03)]">
+        {/* Member Profile Row */}
+        <button
+          type="button"
+          onClick={() => {
+            if (!isSignedIn && !isPreviewMode && onOpenSignIn) onOpenSignIn();
+            else onSelectSection('settings');
+          }}
+          className="w-full flex items-center gap-3 text-left group pb-3"
+        >
+          {isSignedIn && !isPreviewMode && currentAuthor.avatar && !currentAuthor.avatar.includes('dicebear') ? (
+            <img
+              src={currentAuthor.avatar}
+              alt={displayName}
+              referrerPolicy="no-referrer"
+              className="w-9 h-9 rounded-full object-cover shrink-0 border border-[#E5EAF2] dark:border-slate-700"
+            />
+          ) : (
+            <div className="w-9 h-9 rounded-full bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] font-bold text-sm flex items-center justify-center shrink-0">
+              {displayName.charAt(0).toUpperCase()}
+            </div>
+          )}
           <div className="min-w-0 flex-1">
-            <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
-              Active Network
-            </span>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
-              Fogsly Universal
-            </h3>
+            <div className="flex items-center gap-1 text-[13.5px] font-bold text-[#081440] dark:text-white truncate group-hover:text-[#1D4ED8] dark:group-hover:text-[#489FFF] transition-colors leading-tight">
+              <span className="truncate">{displayName}</span>
+              {(isVerified || currentAuthor.verified) && (
+                <BadgeCheck className="w-3.5 h-3.5 text-[#489FFF] shrink-0" />
+              )}
+            </div>
+            <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+              {displayHandle}
+            </div>
           </div>
+        </button>
+
+        {/* Primary CTA Button */}
+        <button
+          type="button"
+          onClick={onOpenComposer}
+          className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-[13px] transition-colors shadow-sm ${
+            activeSection === 'create-post'
+              ? 'bg-[#2563EB] text-white dark:bg-[#3b8ee6] dark:text-white ring-2 ring-[#489FFF]/35'
+              : 'bg-[#081440] hover:bg-[#0e205e] dark:bg-[#489FFF] dark:hover:bg-[#3b8ee6] text-white dark:text-[#081440]'
+          }`}
+        >
+          <PenSquare className="w-4 h-4 shrink-0" />
+          <span>Create a post</span>
+        </button>
+
+        {/* Clean Streamlined Navigation */}
+        <nav className="mt-3 space-y-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              onSelectCategory?.('All');
+              onSelectFeedType?.('all');
+              onSelectFeedTab('for-you');
+            }}
+            className={navItemClass(
+              activeSection === 'feed' &&
+                activeFeedTab === 'for-you' &&
+                selectedCategory === 'All' &&
+                activeFeedTypeFilter === 'all'
+            )}
+          >
+            <span className="flex items-center gap-2.5">
+              <Home className="w-4 h-4 shrink-0" />
+              Home feed
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onSelectFeedType?.('all');
+              onSelectFeedTab('trending');
+            }}
+            className={navItemClass(activeSection === 'feed' && activeFeedTab === 'trending')}
+          >
+            <span className="flex items-center gap-2.5">
+              <Search className="w-4 h-4 shrink-0" />
+              Explore
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectSection('connections')}
+            className={navItemClass(activeSection === 'connections')}
+          >
+            <span className="flex items-center gap-2.5">
+              <Users className="w-4 h-4 shrink-0" />
+              My network
+            </span>
+            {counts.pendingConnectionRequests > 0 && (
+              <span className="text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-md bg-[#2563EB]/10 text-[#2563EB] dark:bg-[#489FFF]/20 dark:text-[#489FFF]">
+                {counts.pendingConnectionRequests}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectSection('bookmarks')}
+            className={navItemClass(activeSection === 'bookmarks')}
+          >
+            <span className="flex items-center gap-2.5">
+              <Bookmark className="w-4 h-4 shrink-0" />
+              Saved posts
+            </span>
+            {counts.bookmarks > 0 && (
+              <span className="text-[11px] tabular-nums text-slate-400">{counts.bookmarks}</span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (onSelectMyPostsTab) onSelectMyPostsTab('all');
+              else onSelectSection('my-posts');
+            }}
+            className={navItemClass(activeSection === 'my-posts')}
+          >
+            <span className="flex items-center gap-2.5">
+              <FileText className="w-4 h-4 shrink-0" />
+              My posts
+            </span>
+            {counts.myPosts > 0 && (
+              <span className="text-[11px] font-semibold tabular-nums text-slate-400">
+                {counts.myPosts}
+              </span>
+            )}
+          </button>
+
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => onSelectSection('admin')}
+              className={navItemClass(activeSection === 'admin')}
+            >
+              <span className="flex items-center gap-2.5">
+                <ShieldCheck className="w-4 h-4 shrink-0 text-[#2563EB] dark:text-[#489FFF]" />
+                Admin console
+              </span>
+              {counts.adminPendingPosts + counts.adminOpenReports > 0 && (
+                <span className="text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                  {counts.adminPendingPosts + counts.adminOpenReports}
+                </span>
+              )}
+            </button>
+          )}
+        </nav>
+
+        {/* Browse by Format */}
+        <div className="my-3 border-t border-[#E5EAF2] dark:border-slate-800" />
+
+        <div className="px-2 pb-1.5 flex items-center justify-between">
+          <span className="text-[12.5px] font-bold text-[#081440] dark:text-white">
+            Browse by format
+          </span>
         </div>
-        <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-          <span className="flex items-center gap-1.5 font-medium">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Live Community
-          </span>
-          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-slate-600 dark:text-slate-300">
-            v2.4
-          </span>
+
+        <div className="space-y-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              onSelectFeedType?.(activeFeedTypeFilter === 'question' ? 'all' : 'question');
+              onSelectSection('feed');
+            }}
+            className={navItemClass(activeSection === 'feed' && activeFeedTypeFilter === 'question')}
+          >
+            <span className="flex items-center gap-2.5">
+              <HelpCircle className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+              Questions & Q&A
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onSelectFeedType?.(activeFeedTypeFilter === 'poll' ? 'all' : 'poll');
+              onSelectSection('feed');
+            }}
+            className={navItemClass(activeSection === 'feed' && activeFeedTypeFilter === 'poll')}
+          >
+            <span className="flex items-center gap-2.5">
+              <BarChart2 className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+              Community polls
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onSelectFeedType?.(activeFeedTypeFilter === 'knowledge_sharing' ? 'all' : 'knowledge_sharing');
+              onSelectSection('feed');
+            }}
+            className={navItemClass(activeSection === 'feed' && activeFeedTypeFilter === 'knowledge_sharing')}
+          >
+            <span className="flex items-center gap-2.5">
+              <BookOpen className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+              Knowledge & guides
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectSection('top-people')}
+            className={navItemClass(activeSection === 'top-people')}
+          >
+            <span className="flex items-center gap-2.5">
+              <Trophy className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+              Top people
+            </span>
+          </button>
         </div>
       </div>
 
-      {/* Main Navigation Menu */}
-      <div className="bg-white dark:bg-[#111827] p-2 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
-        <div className="space-y-1">
-          {navItems.map((item) => {
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                id={`sidebar-tab-${item.id}`}
-                onClick={() => onSelectTab(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-                  isActive
-                    ? 'bg-[#0052FF]/10 dark:bg-[#0052FF]/20 text-[#0052FF] dark:text-blue-400 font-black shadow-2xs'
-                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className={isActive ? 'text-[#0052FF] dark:text-blue-400' : 'text-slate-400'}>
-                    {item.icon}
-                  </span>
-                  <span>{item.label}</span>
-                </div>
-                {typeof item.badge === 'number' && item.badge > 0 && (
-                  <span className="px-2 py-0.5 text-[11px] rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold">
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Specialty Hubs Quick Access */}
-      {onSelectCircle && (
-        <div className="bg-white dark:bg-[#111827] p-3 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
-          <div className="flex items-center justify-between mb-2 px-1">
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-[#0052FF]" />
-              Specialty Hubs
-            </span>
+      {/* FOGSLY Verified (Blue Tick Paid Plans) */}
+      <div className="bg-[#EFF6FF] dark:bg-[#0D1A33] border border-[#DBEAFE] dark:border-[#1E3A5F] rounded-2xl p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[#081440] dark:text-[#489FFF] font-bold text-[13.5px]">
+            <BadgeCheck className="w-4 h-4 text-[#489FFF] shrink-0" />
+            <span>FOGSLY Verified</span>
           </div>
-          <div className="space-y-1">
-            {POPULAR_HUBS.map((hub) => {
-              const isSelected = activeCircle === hub.id;
-              return (
-                <button
-                  key={hub.id}
-                  onClick={() => onSelectCircle(hub.id)}
-                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                    isSelected
-                      ? 'bg-blue-50 dark:bg-blue-950/40 text-[#0052FF] dark:text-blue-300 font-bold'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:text-slate-900'
-                  }`}
-                >
-                  <span className="truncate">{hub.name}</span>
-                  <span className="text-[10px] text-slate-400 font-mono shrink-0">{hub.badge}</span>
-                </button>
-              );
-            })}
-          </div>
+          <span className="px-1.5 py-0.5 rounded bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-[9.5px] font-bold uppercase tracking-wide">
+            {isVerified ? 'Active' : 'Plus'}
+          </span>
         </div>
-      )}
-
-      {/* Community Quality Standard Card */}
-      <div className="bg-gradient-to-br from-indigo-50/50 to-blue-50/30 dark:from-indigo-950/20 dark:to-blue-950/20 p-4 rounded-2xl border border-indigo-100/80 dark:border-indigo-900/40">
-        <div className="flex items-center gap-2 mb-2">
-          <Award className="w-4 h-4 text-[#5B48EE] dark:text-[#818CF8]" />
-          <h4 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider">
-            Quality Standard
-          </h4>
-        </div>
-        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed mb-3">
-          Fogsly Community upholds 100% verified value:
+        <p className="text-[12px] text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
+          {isVerified
+            ? 'Your Blue Tick verification is active across discussions, comments, and member rankings.'
+            : 'Unlock the official Blue Tick badge, higher search reach, and creator analytics.'}
         </p>
-        <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
-          <li className="flex items-start gap-2">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
-            <span><strong>Clear Asks & Offers:</strong> Actionable peer discussions.</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
-            <span><strong>Zero Spam Policy:</strong> Proactive AI & admin queue.</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
-            <span><strong>Direct Work Links:</strong> Jobs & events connected.</span>
-          </li>
-        </ul>
+        <button
+          type="button"
+          onClick={() => onSelectSection('verification')}
+          className={`mt-3.5 w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
+            activeSection === 'verification'
+              ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
+              : 'bg-white dark:bg-[#0D1527] border border-[#93C5FD] dark:border-[#2B4C7E] text-[#2563EB] dark:text-[#489FFF] hover:bg-[#DBEAFE]/40 dark:hover:bg-slate-800'
+          }`}
+        >
+          <span>{isVerified ? 'Manage Verified Plan' : 'Get Blue Tick · Paid Plans'}</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
       </div>
     </aside>
   );
 };
-
-export default CommunitySidebarLeft;

@@ -246,25 +246,12 @@
 
 /* Community smooth scroll & sticky rail enhancements */
 .community-scroll-rail {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 .community-scroll-rail::-webkit-scrollbar {
-  width: 5px;
-}
-
-.community-scroll-rail::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.community-scroll-rail::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
-  border-radius: 9999px;
-}
-
-.community-scroll-rail::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 82, 255, 0.6);
+  display: none;
 }
 
 .scrollbar-none {

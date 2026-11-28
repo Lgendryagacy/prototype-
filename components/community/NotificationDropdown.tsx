@@ -1,121 +1,143 @@
-import React from 'react';
-import { Bell, CheckCircle2, MessageSquare, Users, Check, Heart, Sparkles } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Bell, CheckCheck, X } from 'lucide-react';
 import { CommunityNotification } from './types';
+import { formatRelativeTime } from './communityData';
 
 interface NotificationDropdownProps {
   isOpen: boolean;
   onClose: () => void;
   notifications: CommunityNotification[];
-  onMarkAllAsRead: () => void;
-  onNotificationClick: (notif: CommunityNotification) => void;
-  onTriggerTestNotification?: () => void;
+  onMarkRead: (id: string) => void;
+  onMarkAllRead: () => void;
+  onSelectNotification: (notification: CommunityNotification) => void;
 }
 
 export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
   isOpen,
   onClose,
   notifications,
-  onMarkAllAsRead,
-  onNotificationClick,
-  onTriggerTestNotification,
+  onMarkRead,
+  onMarkAllRead,
+  onSelectNotification,
 }) => {
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [limitCount, setLimitCount] = useState(12);
+
+  const filtered = useMemo(() => {
+    const sorted = [...notifications].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    return filter === 'unread' ? sorted.filter((n) => !n.read) : sorted;
+  }, [notifications, filter]);
+
   if (!isOpen) return null;
 
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
   return (
-    <div className="absolute right-0 top-14 w-[calc(100vw-2rem)] sm:w-96 max-w-sm sm:max-w-md bg-white dark:bg-[#0F172A] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl z-40 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-      <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+    <div className="absolute right-0 mt-2 w-[340px] sm:w-[390px] max-w-[92vw] bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden z-40">
+      <div className="px-4 py-3 border-b border-[#E5EAF2] dark:border-slate-800 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Bell className="w-4 h-4 text-[#0052FF]" />
-          <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
-            Notifications ({notifications.filter((n) => !n.read).length})
-          </h4>
+          <Bell className="w-4 h-4 text-[#081440] dark:text-[#489FFF]" />
+          <span className="text-sm font-bold text-[#081440] dark:text-white">Notifications</span>
+          {unreadCount > 0 && (
+            <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-[#489FFF]/15 text-[#081440] dark:text-[#489FFF] tabular-nums">
+              {unreadCount}
+            </span>
+          )}
         </div>
-        <div className="flex items-center gap-3">
-          {onTriggerTestNotification && (
+        <div className="flex items-center gap-2">
+          {unreadCount > 0 && (
             <button
               type="button"
-              onClick={onTriggerTestNotification}
-              className="text-[11px] font-semibold text-blue-600 dark:text-sky-400 hover:underline cursor-pointer"
+              onClick={onMarkAllRead}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#489FFF] hover:underline"
             >
-              Test Alert
+              <CheckCheck className="w-3.5 h-3.5" /> Mark all read
             </button>
           )}
           <button
             type="button"
-            onClick={onMarkAllAsRead}
-            className="text-[11px] font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:underline cursor-pointer"
+            onClick={onClose}
+            className="p-1 rounded text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
-            Mark all read
+            <X className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
-        {notifications.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-400 flex flex-col items-center justify-center gap-2">
-            <Bell className="w-8 h-8 text-slate-300 dark:text-slate-700" />
-            <span>No notifications yet. You will get alerted in real-time when someone replies or likes your posts!</span>
+      {/* Filter Tabs */}
+      <div className="px-4 py-2 border-b border-[#E5EAF2] dark:border-slate-800 flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setFilter('all')}
+          className={`px-2.5 py-1 rounded-md text-xs font-semibold ${
+            filter === 'all'
+              ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          All ({notifications.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilter('unread')}
+          className={`px-2.5 py-1 rounded-md text-xs font-semibold ${
+            filter === 'unread'
+              ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          Unread ({unreadCount})
+        </button>
+      </div>
+
+      <div className="max-h-96 overflow-y-auto divide-y divide-[#E5EAF2] dark:divide-slate-800">
+        {filtered.length === 0 ? (
+          <div className="p-8 text-center text-xs text-slate-500">
+            {filter === 'unread' ? 'All caught up — no unread notifications.' : 'No notifications yet.'}
           </div>
         ) : (
-          notifications.map((n) => (
-            <div
+          filtered.slice(0, limitCount).map((n) => (
+            <button
               key={n.id}
+              type="button"
               onClick={() => {
-                onNotificationClick(n);
+                if (!n.read) onMarkRead(n.id);
+                onSelectNotification(n);
                 onClose();
               }}
-              className={`p-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer flex items-start gap-3 ${
-                !n.read ? 'bg-blue-50/50 dark:bg-blue-950/20' : ''
+              className={`w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors flex items-start gap-3 ${
+                !n.read ? 'bg-[#489FFF]/5' : ''
               }`}
             >
-              <div className="mt-0.5 shrink-0">
-                {n.type === 'like' && (
-                  <div className="w-7 h-7 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-500 flex items-center justify-center">
-                    <Heart className="w-3.5 h-3.5 fill-rose-500" />
-                  </div>
-                )}
-                {n.type === 'reply' && (
-                  <div className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-sky-400 flex items-center justify-center">
-                    <MessageSquare className="w-3.5 h-3.5" />
-                  </div>
-                )}
-                {n.type === 'comment' && (
-                  <div className="w-7 h-7 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 flex items-center justify-center">
-                    <MessageSquare className="w-3.5 h-3.5" />
-                  </div>
-                )}
-                {n.type === 'approval' && (
-                  <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-500 flex items-center justify-center">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                  </div>
-                )}
-                {n.type === 'connection' && (
-                  <div className="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-500 flex items-center justify-center">
-                    <Users className="w-3.5 h-3.5" />
-                  </div>
-                )}
-                {(n.type === 'opportunity' || n.type === 'announcement') && (
-                  <div className="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-500 flex items-center justify-center">
-                    <Sparkles className="w-3.5 h-3.5" />
-                  </div>
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-1">
-                  <h5 className={`text-xs font-bold truncate ${!n.read ? 'text-blue-950 dark:text-white' : 'text-slate-800 dark:text-slate-200'}`}>
-                    {n.title}
-                  </h5>
-                  <span className="text-[10px] text-slate-400 shrink-0">{n.timestamp}</span>
+              <div
+                className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
+                  !n.read ? 'bg-[#489FFF]' : 'bg-transparent'
+                }`}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                  {n.title}
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-snug line-clamp-2">
+                <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-2">
                   {n.message}
-                </p>
+                </div>
+                <div className="text-[10px] text-slate-400 mt-1 tabular-nums">
+                  {formatRelativeTime(n.createdAt)}
+                </div>
               </div>
-              {!n.read && (
-                <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0 mt-2" />
-              )}
-            </div>
+            </button>
           ))
+        )}
+        {filtered.length > limitCount && (
+          <button
+            type="button"
+            onClick={() => setLimitCount((c) => c + 10)}
+            className="w-full py-2.5 text-center text-xs font-semibold text-[#489FFF] hover:bg-slate-50 dark:hover:bg-slate-800"
+          >
+            Load more notifications
+          </button>
         )}
       </div>
     </div>

@@ -421,46 +421,63 @@ const HeroSection: React.FC<HeroSectionProps> = ({ navigate, isLoading = false }
           </form>
         </motion.div>
 
-        {/* Primary CTA Pill Buttons (1 Single Line) */}
+        {/* Featured Big Community CTA Button */}
         <motion.div
           variants={itemVariants}
-          className="flex flex-wrap sm:flex-nowrap items-center justify-center gap-2.5 sm:gap-3.5 w-full max-w-4xl min-h-[48px] py-1.5 px-2"
+          className="w-full max-w-xl mx-auto pt-1 px-2 flex flex-col items-center gap-3.5"
         >
-          {/* Browse Jobs Button */}
           <button
-            id="btn-browse-jobs-hero"
-            onClick={() => navigate('fog-jobs')}
-            className="group/btn shrink-0 whitespace-nowrap bg-gradient-to-r from-[#0052FF] to-[#1E6BFF] hover:from-[#0047E0] hover:to-[#0052FF] text-white font-bold pl-5 sm:pl-6 pr-2 sm:pr-2.5 py-2 sm:py-2.5 rounded-full shadow-[0_8px_22px_rgba(0,82,255,0.32)] hover:shadow-[0_12px_28px_rgba(0,82,255,0.45)] transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer inline-flex items-center justify-center gap-2.5 sm:gap-3 text-xs sm:text-sm tracking-wide"
-          >
-            <span>Browse Jobs</span>
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white flex items-center justify-center shrink-0 shadow-xs group-hover/btn:translate-x-0.5 transition-transform duration-200">
-              <ArrowRight className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-[#0052FF] stroke-[2.8]" />
-            </div>
-          </button>
-
-          {/* Explore Events Button */}
-          <button
-            id="btn-explore-events-hero"
-            onClick={() => navigate('events')}
-            className="group/btn shrink-0 whitespace-nowrap bg-gradient-to-r from-[#7C3AED] to-[#9333EA] hover:from-[#6D28D9] hover:to-[#7C3AED] text-white font-bold pl-5 sm:pl-6 pr-2 sm:pr-2.5 py-2 sm:py-2.5 rounded-full shadow-[0_8px_22px_rgba(124,58,237,0.32)] hover:shadow-[0_12px_28px_rgba(124,58,237,0.45)] transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer inline-flex items-center justify-center gap-2.5 sm:gap-3 text-xs sm:text-sm tracking-wide"
-          >
-            <span>Explore Events</span>
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white flex items-center justify-center shrink-0 shadow-xs group-hover/btn:translate-x-0.5 transition-transform duration-200">
-              <ArrowRight className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-[#7C3AED] stroke-[2.8]" />
-            </div>
-          </button>
-
-          {/* Community Button */}
-          <button
+            type="button"
             id="btn-community-hero"
             onClick={() => navigate('community')}
-            className="group/btn shrink-0 whitespace-nowrap bg-gradient-to-r from-[#081440] to-[#1E293B] hover:from-[#0F2366] hover:to-[#334155] text-white font-bold pl-5 sm:pl-6 pr-2 sm:pr-2.5 py-2 sm:py-2.5 rounded-full border border-blue-400/20 shadow-[0_8px_22px_rgba(8,20,64,0.35)] hover:shadow-[0_12px_28px_rgba(8,20,64,0.45)] transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer inline-flex items-center justify-center gap-2.5 sm:gap-3 text-xs sm:text-sm tracking-wide"
+            className="group/btn w-full sm:w-auto min-w-[280px] sm:min-w-[380px] bg-[#081440] hover:bg-[#0D1E5A] dark:bg-[#489FFF] dark:hover:bg-[#3A8EE8] text-white dark:text-[#081440] font-bold pl-6 sm:pl-7 pr-3 sm:pr-3.5 py-3.5 sm:py-4 rounded-2xl border-2 border-[#489FFF]/40 dark:border-white/20 shadow-[0_14px_34px_rgba(8,20,64,0.28)] dark:shadow-[0_14px_34px_rgba(72,159,255,0.3)] hover:shadow-[0_18px_40px_rgba(8,20,64,0.38)] transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer inline-flex items-center justify-between gap-4"
           >
-            <span>Community</span>
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white flex items-center justify-center shrink-0 shadow-xs group-hover/btn:translate-x-0.5 transition-transform duration-200">
-              <ArrowRight className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-[#081440] stroke-[2.8]" />
+            <div className="flex items-center gap-3.5 text-left">
+              <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-[#489FFF]/20 dark:bg-[#081440]/15 border border-[#489FFF]/35 dark:border-[#081440]/20 flex items-center justify-center shrink-0">
+                <Users className="w-5 h-5 sm:w-6 sm:h-6 text-[#489FFF] dark:text-[#081440]" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-base sm:text-lg font-extrabold tracking-tight leading-tight">
+                    Explore FOGSLY Community
+                  </span>
+                </div>
+                <span className="block text-xs sm:text-[13px] font-medium text-blue-100/90 dark:text-[#081440]/80 mt-0.5">
+                  Discover. Discuss. Connect. Grow.
+                </span>
+              </div>
+            </div>
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#489FFF] dark:bg-[#081440] flex items-center justify-center shrink-0 shadow-sm group-hover/btn:translate-x-0.5 transition-transform duration-200">
+              <ArrowRight className="w-5 h-5 text-white stroke-[2.5]" />
             </div>
           </button>
+
+          {/* Secondary Quick CTA Buttons */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-center gap-2.5 sm:gap-3 w-full">
+            <button
+              type="button"
+              id="btn-browse-jobs-hero"
+              onClick={() => navigate('fog-jobs')}
+              className="group/btn shrink-0 whitespace-nowrap bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-[#081440] dark:text-white font-semibold pl-5 pr-2.5 py-2 rounded-full border border-slate-200 dark:border-slate-700 shadow-sm hover:border-[#489FFF] transition-all duration-200 cursor-pointer inline-flex items-center justify-center gap-2.5 text-xs sm:text-sm"
+            >
+              <span>Browse Jobs</span>
+              <div className="w-7 h-7 rounded-full bg-[#489FFF]/15 flex items-center justify-center shrink-0 group-hover/btn:translate-x-0.5 transition-transform duration-200">
+                <ArrowRight className="w-3.5 h-3.5 text-[#0052FF] dark:text-[#489FFF] stroke-[2.5]" />
+              </div>
+            </button>
+
+            <button
+              type="button"
+              id="btn-explore-events-hero"
+              onClick={() => navigate('events')}
+              className="group/btn shrink-0 whitespace-nowrap bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-[#081440] dark:text-white font-semibold pl-5 pr-2.5 py-2 rounded-full border border-slate-200 dark:border-slate-700 shadow-sm hover:border-[#489FFF] transition-all duration-200 cursor-pointer inline-flex items-center justify-center gap-2.5 text-xs sm:text-sm"
+            >
+              <span>Explore Events</span>
+              <div className="w-7 h-7 rounded-full bg-[#489FFF]/15 flex items-center justify-center shrink-0 group-hover/btn:translate-x-0.5 transition-transform duration-200">
+                <ArrowRight className="w-3.5 h-3.5 text-[#0052FF] dark:text-[#489FFF] stroke-[2.5]" />
+              </div>
+            </button>
+          </div>
         </motion.div>
 
         {/* Popular Tags */}

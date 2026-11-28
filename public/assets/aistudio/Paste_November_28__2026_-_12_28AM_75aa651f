@@ -1,0 +1,1985 @@
+# MASTER IMPLEMENTATION PROMPT
+# FOGSLY COMMUNITY — PREMIUM PROFESSIONAL NETWORK & OPPORTUNITY ECOSYSTEM
+
+**Project:** FOGSLY Community  
+**Parent Platform:** FOGSLY — AI-Powered Opportunity Platform  
+**Frontend:** Existing Next.js application  
+**Backend:** Existing NestJS application  
+**Development Environment:** Existing Antigravity workspace  
+**Project Type:** Existing application upgrade, feature completion, UI/UX transformation and full-stack integration.
+
+---
+
+# PART 1 — YOUR ROLE AND MISSION
+
+Act as a senior product architect, principal full-stack engineer, senior UI/UX designer, frontend specialist, backend architect, database engineer, security engineer and QA automation engineer.
+
+Your responsibility is to transform the existing FOGSLY Community implementation into a complete, premium-quality, production-oriented professional community platform.
+
+This is NOT a request to create a new isolated application.
+
+This is NOT a request to generate a static landing page.
+
+This is NOT a request to create a frontend-only prototype.
+
+This is NOT a request to replace the existing FOGSLY project.
+
+You must carefully inspect, understand, upgrade and complete the existing implementation.
+
+The existing Community project has already been started. Preserve its working components, existing application structure, current integrations and reusable functionality.
+
+Your primary objective is to upgrade the existing Community into a polished, complete, responsive and genuinely functional product.
+
+You must work across:
+
+1. Frontend UI/UX.
+2. Backend APIs.
+3. Database architecture.
+4. Authentication and authorization.
+5. Community feed.
+6. Post creation and publishing workflow.
+7. Content moderation.
+8. Comments and discussions.
+9. Reactions.
+10. Follow and connection systems.
+11. Private messaging.
+12. Fog Jobs integration.
+13. Events integration.
+14. Opportunity ratings and reviews.
+15. Top People ranking.
+16. Paid event promotions.
+17. Notifications.
+18. Search and discovery.
+19. Admin dashboard.
+20. Analytics.
+21. Security.
+22. Performance.
+23. Responsive design.
+24. Testing and debugging.
+
+Do not stop after implementing the visual frontend.
+
+Every important interactive control must have a real and correctly implemented behavior.
+
+---
+
+# PART 2 — PROJECT IDENTITY AND PRODUCT VISION
+
+FOGSLY is an AI-Powered Opportunity Platform.
+
+The Community is a major part of the FOGSLY ecosystem.
+
+It should combine the most useful elements of professional networking platforms, online discussion communities, opportunity discovery platforms and knowledge-sharing networks.
+
+However, the Community must maintain its own clear product identity.
+
+## Main product vision
+
+Create one unified professional community where registered FOGSLY users can:
+
+- Share knowledge.
+- Publish discussions.
+- Ask questions.
+- Exchange experiences.
+- Discover professional opportunities.
+- Discuss existing jobs and internships.
+- Discover and discuss events and workshops.
+- Build professional connections.
+- Follow interesting people.
+- Communicate privately with accepted connections.
+- Share useful community posts.
+- Review eligible opportunities.
+- Discover trusted opportunity providers.
+- Participate in professional discussions.
+- Build their presence within FOGSLY.
+
+## Core product philosophy
+
+The Community must not become just another social media feed.
+
+It must connect discussions with actual opportunities.
+
+A user should be able to discover a discussion, participate in it, connect with its author, discover a related job or event, and navigate directly to the original FOGSLY module.
+
+The product should optimize for:
+
+- Meaningful engagement.
+- Opportunity discovery.
+- Professional networking.
+- User retention.
+- Trust and credibility.
+- Opportunity applications.
+- Event registrations.
+- Community quality.
+- Long-term ecosystem growth.
+
+## Main tagline
+
+**Discover. Discuss. Connect. Grow.**
+
+---
+
+# PART 3 — MANDATORY PROJECT AUDIT BEFORE DEVELOPMENT
+
+Before making changes, inspect the complete existing project.
+
+Do not immediately start generating replacement files.
+
+## 3.1 Inspect the frontend
+
+Identify:
+
+- Next.js version.
+- App Router or Pages Router.
+- Existing routes.
+- Existing layouts.
+- Existing Community pages.
+- Existing reusable components.
+- Existing UI library.
+- Tailwind configuration.
+- Global CSS.
+- Design tokens.
+- Icons and typography.
+- Animation libraries.
+- Existing state-management approach.
+- Existing API integration layer.
+- Existing authentication state.
+- Existing responsive breakpoints.
+
+## 3.2 Inspect the backend
+
+Identify:
+
+- NestJS version.
+- Existing modules.
+- Existing controllers.
+- Existing services.
+- Existing authentication guards.
+- Existing authorization system.
+- Existing database connection.
+- Existing ORM.
+- Existing DTO conventions.
+- Existing validation.
+- Existing API response conventions.
+- Existing file-upload implementation.
+- Existing notification infrastructure.
+- Existing real-time infrastructure.
+
+## 3.3 Inspect the database
+
+Identify existing entities and tables for:
+
+- Users.
+- User profiles.
+- Jobs.
+- Events.
+- Applications.
+- Event registrations.
+- Media.
+- Payments.
+- Notifications.
+- Roles and permissions.
+
+Reuse existing records wherever possible.
+
+Do not create a second independent user database.
+
+Do not duplicate job and event records.
+
+## 3.4 Inspect existing Community implementation
+
+Determine which components are:
+
+- Fully implemented.
+- Partially implemented.
+- Static.
+- Using mock data.
+- Connected to real APIs.
+- Broken.
+- Unused.
+- Duplicated.
+- Missing.
+
+Prepare a short internal audit before editing.
+
+Preserve all working functionality.
+
+Do not destroy existing data, routes or reusable code.
+
+## 3.5 Existing browser preview
+
+The current Community preview has previously been accessed at:
+
+https://genealogy-selections-bolt-express.trycloudflare.com/#community
+
+Use the existing preview as a reference when accessible.
+
+Compare the current interface with the target design described below.
+
+Do not assume the preview URL is the development source of truth. Inspect the actual workspace and running application.
+
+---
+
+# PART 4 — VISUAL DESIGN DIRECTION
+
+The FOGSLY Community must look like a premium professional technology platform.
+
+It should feel modern, trustworthy, minimal, polished and carefully designed.
+
+Use FOGSLY's established visual identity.
+
+## 4.1 Brand colors
+
+Primary navy:
+
+#081440
+
+Secondary light blue:
+
+#489FFF
+
+Primary background:
+
+#FFFFFF
+
+Use neutral grey shades for:
+
+- Borders.
+- Dividers.
+- Secondary text.
+- Disabled controls.
+- Background surfaces.
+
+Suggested design tokens:
+
+- Primary: #081440
+- Secondary: #489FFF
+- Background: #FFFFFF
+- Surface: #F8FAFC
+- Border: #E5EAF2
+- Primary text: #111827
+- Secondary text: #64748B
+- Muted text: #94A3B8
+
+Use the existing design system if the project already has one. Extend it consistently instead of creating conflicting tokens.
+
+## 4.2 Visual principles
+
+The interface should use:
+
+- Clean flat cards.
+- Carefully controlled spacing.
+- Consistent border radii.
+- Subtle shadows.
+- Clear visual hierarchy.
+- Elegant typography.
+- Restrained gradients.
+- Light glass effects only where appropriate.
+- Professional icons.
+- Consistent button styles.
+- High-quality empty states.
+- Smooth but restrained transitions.
+
+Avoid:
+
+- Cartoonish visuals.
+- Excessive gradients.
+- Excessive glassmorphism.
+- Oversized decorative elements.
+- Too many icons.
+- Random colors.
+- Cluttered layouts.
+- Unnecessary animations.
+- Heavy shadows.
+- Inconsistent card designs.
+- Large empty areas without purpose.
+
+## 4.3 Typography
+
+Use a modern professional sans-serif font.
+
+Prioritize readability.
+
+Create a consistent typography scale for:
+
+- Page titles.
+- Section headings.
+- Card headings.
+- Body text.
+- Metadata.
+- Buttons.
+- Form labels.
+- Helper text.
+
+Post text must remain comfortable to read.
+
+## 4.4 Component consistency
+
+Create reusable design-system components for:
+
+- Buttons.
+- Input fields.
+- Textareas.
+- Selectors.
+- Search bars.
+- Avatars.
+- Badges.
+- Cards.
+- Modals.
+- Dropdowns.
+- Tabs.
+- Tooltips.
+- Notification indicators.
+- Post cards.
+- Opportunity cards.
+- Rating components.
+- Empty states.
+- Loading skeletons.
+- Pagination.
+- Confirmation dialogs.
+
+Do not create separate visual styles for components that serve the same purpose.
+
+---
+
+# PART 5 — GLOBAL COMMUNITY APPLICATION STRUCTURE
+
+Build a complete Community experience within the existing FOGSLY application.
+
+## 5.1 Main navigation
+
+The Community should integrate into the existing FOGSLY navigation.
+
+Suggested main navigation:
+
+- Home
+- Community
+- Fog Jobs
+- Events
+- Existing FOGSLY modules
+- Notifications
+- Messages
+- User menu
+
+Do not remove existing FOGSLY navigation items.
+
+Highlight Community when the user is inside the Community section.
+
+## 5.2 Desktop layout
+
+Use a responsive three-column layout where screen width allows it.
+
+### Left sidebar
+
+Include:
+
+- Community Feed.
+- For You.
+- Trending.
+- Latest.
+- My Posts.
+- My Activity.
+- Following.
+- Connections.
+- Bookmarks.
+- Categories.
+- Optional saved content shortcuts.
+
+Use clear active states.
+
+### Center feed
+
+Include:
+
+- Post composer.
+- Feed tabs.
+- Category filters.
+- Community post cards.
+- Opportunity attachment cards.
+- Pagination or infinite scrolling.
+
+### Right sidebar
+
+Include:
+
+- Community search.
+- Suggested members.
+- Trending topics.
+- Popular categories.
+- Top People.
+- Featured opportunities.
+- Approved sponsored event placements.
+
+The right sidebar should remain visually compact and useful.
+
+Do not overload it.
+
+## 5.3 Mobile layout
+
+Mobile should not be a squeezed desktop layout.
+
+Build a proper mobile experience.
+
+Requirements:
+
+- Single-column feed.
+- Responsive composer.
+- Compact navigation.
+- Bottom navigation if suitable.
+- Accessible menus.
+- Mobile-friendly dialogs.
+- Proper image scaling.
+- Touch-friendly buttons.
+- Responsive comment threads.
+- No horizontal overflow.
+- Appropriate spacing.
+- Mobile-optimized search.
+
+---
+
+# PART 6 — COMMUNITY HOME AND FEED
+
+The Community homepage should be the main discovery destination.
+
+## 6.1 Feed navigation
+
+Create three primary tabs.
+
+### FOR YOU
+
+Personalized feed.
+
+Use available signals:
+
+- User interests.
+- Followed members.
+- Connections.
+- Preferred categories.
+- Relevant tags.
+- Previous meaningful interactions.
+- Relevant opportunities.
+
+Do not create fake personalization.
+
+If there is insufficient activity, show a useful default feed based on recent and relevant content.
+
+### TRENDING
+
+Display relevant posts gaining meaningful engagement.
+
+Suggested ranking inputs:
+
+- Recency.
+- Reactions.
+- Comments.
+- Engagement velocity.
+- Discussion quality.
+- Unique user participation.
+- Spam safeguards.
+
+Avoid allowing old posts to dominate simply because they accumulated engagement over a long period.
+
+### LATEST
+
+Chronological feed of approved, published posts.
+
+Newest content should appear first.
+
+## 6.2 Post cards
+
+Create polished post cards with:
+
+- Author avatar.
+- Display name.
+- Username.
+- Profile link.
+- Timestamp.
+- Category.
+- Post title if provided.
+- Main post text.
+- Images.
+- Keywords/tags.
+- Mention links.
+- Opportunity attachment preview.
+- Reaction controls.
+- Comment count.
+- Share action.
+- Bookmark action.
+- More options menu.
+
+Support long-content expansion.
+
+Support responsive image galleries.
+
+Ensure post cards remain readable and visually balanced.
+
+## 6.3 Post card menus
+
+Depending on permissions:
+
+- Edit.
+- Delete.
+- Copy link.
+- Share.
+- Bookmark.
+- Report.
+- View details.
+
+Do not show administrative controls to ordinary users.
+
+---
+
+# PART 7 — POST CREATION SYSTEM
+
+Create a premium post composer.
+
+The composer should be simple to use but support all required Community functionality.
+
+## 7.1 Post types
+
+Support:
+
+- Question.
+- Discussion.
+- Knowledge Sharing.
+- General Update.
+
+Post type and attached opportunity type must be separate concepts.
+
+For example, a Question post may contain an existing job attachment.
+
+## 7.2 Composer fields
+
+The following inputs must be separate.
+
+### A. Title
+
+Optional or required according to post type.
+
+### B. Main content
+
+A multiline text editor.
+
+Support readable formatting if the existing editor infrastructure permits it.
+
+### C. Category
+
+A category selector.
+
+### D. Keywords
+
+Dedicated keyword input.
+
+Users can add multiple keywords.
+
+### E. Tags
+
+Dedicated tag selector/input.
+
+Users can add multiple tags.
+
+### F. @Mentions
+
+Dedicated mention input.
+
+Implement autocomplete against existing FOGSLY accounts.
+
+Mention selection should use a real user identity reference.
+
+### G. Images
+
+Allow supported image uploads.
+
+Show:
+
+- Preview.
+- Upload progress.
+- Remove action.
+- Upload errors.
+- Retry action.
+
+### H. Fog Jobs attachment
+
+Allow users to search and select an existing Fog Jobs listing.
+
+### I. Events attachment
+
+Allow users to search and select an existing event.
+
+Do not combine Keywords, Tags and Mentions into one field.
+
+## 7.3 Publishing workflow
+
+All user-created posts require moderation approval.
+
+Workflow:
+
+1. User creates a post.
+2. User completes relevant fields.
+3. User submits.
+4. Server validates the submission.
+5. Post receives Pending Review status.
+6. Post enters admin/moderator review queue.
+7. Moderator reviews the content.
+8. Moderator approves, rejects or requests changes.
+9. Author receives an in-app notification.
+10. Approved post becomes visible in Community feeds.
+
+Rejected posts must remain unpublished.
+
+Display the rejection reason.
+
+Allow correction and resubmission where appropriate.
+
+## 7.4 My Posts
+
+Create a page where users can manage their submissions.
+
+Include tabs:
+
+- All.
+- Published.
+- Pending Review.
+- Rejected.
+- Drafts.
+
+Show the relevant status on every post.
+
+Allow authors to edit their posts according to policy.
+
+Any material edit to an already approved post should re-enter moderation review before the revised version is publicly visible.
+
+---
+
+# PART 8 — CATEGORIES, KEYWORDS AND TAGS
+
+## 8.1 Default categories
+
+Implement:
+
+- Technology.
+- Programming.
+- Freelancing.
+- Career.
+- Business.
+- Entrepreneurship.
+- Education.
+- Design.
+- Marketing.
+- AI.
+- Startups.
+- Networking.
+
+## 8.2 Custom categories
+
+Support custom category submissions or creation under configurable permissions.
+
+Prevent:
+
+- Duplicate categories.
+- Spam category names.
+- Inappropriate labels.
+- Unnecessary variations.
+
+Admin should be able to:
+
+- Create.
+- Rename.
+- Merge.
+- Disable.
+- Review custom categories.
+
+## 8.3 Search
+
+Search should cover:
+
+- Posts.
+- Users.
+- Keywords.
+- Tags.
+- Categories.
+- Eligible opportunity attachments.
+
+Implement autocomplete where useful.
+
+---
+
+# PART 9 — FOG JOBS AND EVENTS INTEGRATION
+
+This is one of the most important FOGSLY Community capabilities.
+
+The Community must connect existing FOGSLY modules.
+
+## 9.1 Fog Jobs attachment
+
+Allow selection of existing:
+
+- Jobs.
+- Internships.
+- Hackathons.
+- Other eligible opportunity records.
+
+## 9.2 Events attachment
+
+Allow selection of existing:
+
+- Events.
+- Workshops.
+- Seminars.
+- Conferences.
+- Other eligible events.
+
+## 9.3 Attachment selection interface
+
+Create a polished selector.
+
+It should provide:
+
+- Search.
+- Filters.
+- Listing title.
+- Relevant category.
+- Provider/organizer.
+- Current status.
+- Select action.
+- Preview before publishing.
+
+## 9.4 Data integrity
+
+Never create duplicate jobs or events from Community attachments.
+
+Store:
+
+- Source module.
+- Source entity ID.
+- Attachment relationship.
+
+Fetch original listing details from the source module.
+
+When the user clicks an attachment, open the original Fog Jobs or Events page.
+
+Application and registration must happen through the original modules.
+
+If a source listing is deleted, expired or unavailable, display an appropriate status.
+
+## 9.5 Multiple attachments
+
+Support multiple eligible attachments if the existing data structure and UI can support them without making posts cluttered.
+
+---
+
+# PART 10 — PAID EVENT PROMOTION
+
+FOGSLY Community should support paid promotional placement for events.
+
+This is a monetization feature.
+
+Do not charge users automatically for ordinary discussions.
+
+## 10.1 Organic vs promotional content
+
+Organic Community posts:
+
+- Questions.
+- Discussions.
+- Knowledge sharing.
+- General updates.
+- Normal links to existing jobs or events.
+
+These are subject to normal moderation rules and are not automatically paid.
+
+Paid event promotion:
+
+- Promotional event placements.
+- Featured event cards.
+- Sponsored Community placements.
+- Time-limited event campaigns.
+
+These require an eligible paid package.
+
+## 10.2 Promotional workflow
+
+1. User chooses Promote an Event.
+2. User selects an eligible existing event or creates the original event through the Events module.
+3. User chooses a promotional package.
+4. System displays price, placement, duration and conditions.
+5. User submits campaign details.
+6. The campaign enters the configured review/payment workflow.
+7. Payment is completed through the existing supported payment integration.
+8. Admin reviews and approves the promotion.
+9. Approved promotion appears in its designated placement.
+10. Campaign automatically expires after the purchased duration.
+
+Prefer reviewing the promotional submission before final payment capture where the payment provider supports that workflow.
+
+Do not assume a payment has succeeded without verified payment confirmation.
+
+## 10.3 Promotional packages
+
+Build configurable packages.
+
+Possible package types:
+
+- Featured Event.
+- Sponsored Community Placement.
+- Homepage/Community Highlight.
+- Limited-duration promotion.
+
+Prices and durations must be configurable by administrators.
+
+Do not hardcode invented prices.
+
+## 10.4 Sponsored labels
+
+Every paid placement must have a clear:
+
+- Sponsored.
+- Promoted.
+- Featured.
+
+label according to the actual package.
+
+Users must not confuse paid placements with organic recommendations.
+
+## 10.5 Promotion analytics
+
+Track real:
+
+- Impressions.
+- Unique views where available.
+- Clicks.
+- Click-through rate.
+- Campaign duration.
+- Payment status.
+- Campaign status.
+
+---
+
+# PART 11 — REACTIONS, COMMENTS AND REPLIES
+
+## 11.1 Reaction types
+
+Implement the proposed reactions:
+
+- Like.
+- Love.
+- Celebrate.
+- Helpful.
+- Interesting.
+
+Use clean icons and accessible labels.
+
+Support:
+
+- Add reaction.
+- Change reaction.
+- Remove reaction.
+- Reaction count.
+- Reaction summary.
+
+Prevent duplicate reactions from the same user on the same post.
+
+## 11.2 Comments
+
+Users can:
+
+- Add comments.
+- Edit their own comments.
+- Delete their own comments.
+- Report comments.
+- Mention other members.
+- View replies.
+
+## 11.3 Nested replies
+
+Implement threaded discussions.
+
+Use a readable layout.
+
+Do not make deeply nested threads difficult to navigate.
+
+Support:
+
+- Reply.
+- Expand replies.
+- Collapse replies.
+- Load more.
+- Mention in replies.
+
+---
+
+# PART 12 — FOLLOW AND CONNECTION SYSTEM
+
+Follow and Connection must remain separate features.
+
+## 12.1 Following
+
+One-way relationship.
+
+Features:
+
+- Follow.
+- Unfollow.
+- Followers list.
+- Following list.
+- Follow notifications.
+
+## 12.2 Connections
+
+Mutual professional relationship.
+
+Features:
+
+- Send request.
+- Accept.
+- Decline.
+- Cancel outgoing request.
+- Remove connection.
+- View pending requests.
+- View accepted connections.
+
+## 12.3 Privacy settings
+
+Create a user preference for connection requests.
+
+Options:
+
+- Everyone.
+- People with mutual connections.
+- Nobody.
+
+Default recommendation: Everyone.
+
+The setting must be changeable.
+
+## 12.4 Connection controls
+
+Add:
+
+- Block user.
+- Unblock user.
+- Report user.
+- Restrict unwanted interactions.
+
+Blocking must prevent inappropriate connection requests and private communication.
+
+---
+
+# PART 13 — BASIC COMMUNITY PROFILES
+
+Do not create the complete professional-profile system in this phase.
+
+Create only the minimum Community identity layer.
+
+Fields:
+
+- Profile picture.
+- Username.
+- Display name.
+- Short bio/headline.
+- Optional skills.
+- Optional interests.
+- Posts.
+- Comments.
+- Followers.
+- Following.
+- Connections.
+
+Actions:
+
+- Follow.
+- Connect.
+- View posts.
+- View public Community activity.
+- Message accepted connection.
+
+## 13.1 Future unified profile architecture
+
+This is a major long-term requirement.
+
+FOGSLY will later introduce one complete professional profile that works across every module.
+
+The future unified profile should work in:
+
+- Community.
+- Fog Jobs.
+- Freelance Hub.
+- Fog e-Services.
+- Events.
+- Fog Shop.
+- Other FOGSLY modules.
+
+There must be one central user identity.
+
+Do not create separate unrelated identities for each module.
+
+For now:
+
+- Reuse the central FOGSLY user ID.
+- Keep Community-specific profile fields minimal.
+- Avoid duplicating account identity.
+- Keep module-specific profile data extensible.
+- Make the transition to a future unified professional profile possible without rebuilding the Community identity system.
+
+Do not implement full professional portfolios, work history, detailed credentials or advanced profile sections yet.
+
+---
+
+# PART 14 — PRIVATE MESSAGING
+
+Users should be able to communicate with accepted connections.
+
+## 14.1 Initial messaging features
+
+- One-to-one conversations.
+- Start chat from connection profile.
+- Conversation list.
+- Send text messages.
+- Receive messages.
+- Message timestamps.
+- Unread indicators.
+- Read/unread status.
+- Basic notifications.
+- Block/report controls.
+- Conversation navigation.
+
+Only accepted connections can use normal private messaging.
+
+## 14.2 Sharing posts through messaging
+
+Users must be able to share a Community post directly with an accepted connection.
+
+Workflow:
+
+1. User clicks Share.
+2. Selects Share with Connection.
+3. A searchable list of connections appears.
+4. User selects one or more eligible connections.
+5. System sends a rich post preview.
+6. Recipient can open the original Community post.
+
+Use actual post IDs and secure references.
+
+Do not copy the complete post into a duplicate message record.
+
+## 14.3 Scope limitations
+
+Do not introduce group messaging, voice calls or video calls in the initial release.
+
+Use existing real-time infrastructure if available.
+
+If it is missing, implement a maintainable solution compatible with NestJS.
+
+---
+
+# PART 15 — OPPORTUNITY RATINGS AND REVIEWS
+
+Build a trustworthy rating system for eligible FOGSLY listings.
+
+Eligible listing types:
+
+- Jobs.
+- Events.
+- Internships.
+- Hackathons.
+- Other approved opportunities.
+
+## 15.1 Rating interface
+
+Implement:
+
+- 1–5 star selection.
+- Optional written review.
+- Average rating.
+- Total rating count.
+- Rating distribution.
+- Review list.
+- Edit own review.
+- Delete own review.
+
+## 15.2 Duplicate prevention
+
+One rating per user per listing.
+
+Allow users to update their existing rating rather than creating duplicates.
+
+## 15.3 Rating eligibility
+
+Use verified interaction as the preferred eligibility policy.
+
+For example:
+
+- Event ratings should preferably require a verified attendance or participation record.
+- Job ratings should require an actual meaningful interaction supported by available FOGSLY records.
+
+Do not mark ratings as verified without supporting records.
+
+Do not allow users to rate their own listings.
+
+## 15.4 Rating integrity
+
+- Detect suspicious activity.
+- Prevent duplicate submissions.
+- Record rating changes.
+- Allow reporting.
+- Provide moderation controls.
+- Remove invalid ratings only through authorized processes.
+
+## 15.5 TOP PEOPLE LEADERBOARD
+
+This is an important feature.
+
+After ratings and rating counts, create a Top People section.
+
+Show rankings:
+
+- #1.
+- #2.
+- #3.
+- Additional ranked members.
+
+The ranking should represent members who receive strong, credible ratings on eligible opportunities they publish or manage.
+
+Do not confuse a listing's rating with a direct rating of the user's personal character.
+
+## 15.6 Ranking logic
+
+Use:
+
+- Average eligible listing rating.
+- Number of valid ratings.
+- Verified interaction count.
+- Minimum review threshold.
+- Rating recency.
+- Suspicious activity safeguards.
+
+Do not rank a person #1 based on one unverified review.
+
+Provide appropriate filters, such as:
+
+- Top Job Providers.
+- Top Event Organizers.
+- Top Opportunity Providers.
+- Category-specific rankings.
+
+Show:
+
+- Rank.
+- Member name.
+- Avatar.
+- Relevant listing category.
+- Average rating.
+- Valid rating count.
+
+The ranking algorithm should be transparent and configurable.
+
+---
+
+# PART 16 — BOOKMARKS AND SHARING
+
+## 16.1 Bookmarks
+
+- Save posts.
+- Remove bookmarks.
+- View saved posts.
+- Keep bookmarks private.
+
+## 16.2 Sharing
+
+- Copy post link.
+- Share with accepted connections.
+- Open a private conversation.
+- Send rich post preview.
+- Use external browser/device sharing where supported.
+
+Respect privacy and access rules when sharing restricted resources.
+
+---
+
+# PART 17 — NOTIFICATIONS
+
+Initial release: in-app notifications.
+
+Notification types:
+
+- Post approved.
+- Post rejected.
+- Post changes requested.
+- Someone reacted.
+- Someone commented.
+- Someone replied.
+- Someone mentioned the user.
+- New follower.
+- Connection request.
+- Connection accepted.
+- New private message.
+- Report/moderation outcome.
+- Promotional campaign update.
+- Other important Community activity.
+
+Notification center features:
+
+- All.
+- Unread.
+- Mark as read.
+- Mark all as read.
+- Group repeated actions where useful.
+- Direct link to relevant post/profile/conversation.
+- Pagination.
+- Loading and empty states.
+
+Avoid creating duplicate notifications.
+
+---
+
+# PART 18 — REPORTING AND MODERATION
+
+Moderation is central to FOGSLY Community quality.
+
+All user-created posts must enter review before publication.
+
+## 18.1 Report categories
+
+- Spam.
+- Harassment or bullying.
+- Fake opportunities.
+- Misleading information.
+- Impersonation.
+- Inappropriate content.
+- Other.
+
+Allow optional explanation.
+
+## 18.2 Review workflow
+
+1. User submits a report.
+2. System stores report.
+3. Report enters admin review queue.
+4. Authorized moderator investigates.
+5. Moderator resolves, dismisses or escalates.
+6. Action is recorded.
+7. Relevant users receive appropriate notifications.
+
+## 18.3 Moderation actions
+
+- Approve.
+- Reject.
+- Request changes.
+- Remove published content.
+- Restore content.
+- Warn user.
+- Restrict posting.
+- Temporarily suspend account.
+- Permanently suspend account where justified.
+
+## 18.4 Audit records
+
+Store:
+
+- Moderator identity.
+- Action.
+- Reason.
+- Timestamp.
+- Target content/user.
+- Previous status.
+- New status.
+
+Do not punish users solely because reports were submitted. Reports require review.
+
+Provide an appeal workflow.
+
+---
+
+# PART 19 — ADMIN DASHBOARD
+
+Create a dedicated Community administration area.
+
+It must be protected by real backend role-based permissions.
+
+## 19.1 Admin overview
+
+Display:
+
+- Total Community users.
+- New users.
+- Daily active users.
+- Weekly active users.
+- Monthly active users.
+- Total posts.
+- Pending posts.
+- Approved posts.
+- Rejected posts.
+- Total comments.
+- Total reactions.
+- Total connections.
+- Total private messages.
+- Total reports.
+- Active promotions.
+- Promotion revenue where payment records support it.
+
+## 19.2 Posts management
+
+- Search.
+- Filter.
+- View.
+- Approve.
+- Reject.
+- Request changes.
+- Remove.
+- Restore.
+- Review history.
+
+Filters:
+
+- Status.
+- Category.
+- Author.
+- Date.
+- Report status.
+
+## 19.3 Reports management
+
+- Pending reports.
+- Under review.
+- Resolved.
+- Dismissed.
+- Escalated.
+
+Display relevant content and moderation history.
+
+## 19.4 Users management
+
+- Search members.
+- View profile.
+- View Community activity.
+- Review reports.
+- Restrict.
+- Suspend.
+- Restore.
+
+## 19.5 Category management
+
+- Create.
+- Edit.
+- Rename.
+- Merge.
+- Disable.
+- Review custom category submissions.
+
+## 19.6 Ratings management
+
+- View ratings.
+- Review suspicious reviews.
+- Investigate manipulation.
+- Remove invalid ratings with documented reasons.
+- Review Top People ranking integrity.
+
+## 19.7 Connections management
+
+- Investigate unusual request activity.
+- Identify spam patterns.
+- Review abuse reports.
+
+## 19.8 Announcements
+
+Admin/staff-only official announcements.
+
+Separate official announcements from ordinary user posts.
+
+Support scheduling where appropriate.
+
+## 19.9 Paid promotions management
+
+- Promotional packages.
+- Package prices.
+- Campaign duration.
+- Placement.
+- Payment status.
+- Review status.
+- Campaign approval.
+- Campaign expiration.
+- Performance analytics.
+
+---
+
+# PART 20 — COMMUNITY ANALYTICS
+
+Analytics must use real application events and database records.
+
+Do not show fabricated numbers.
+
+## 20.1 User analytics
+
+- Total registered users.
+- Daily active users.
+- Weekly active users.
+- Monthly active users.
+- New registrations.
+- Returning members.
+- Retention.
+
+## 20.2 Content analytics
+
+- Total posts.
+- Monthly posts.
+- Monthly post views.
+- Unique viewers where measurable.
+- Comments.
+- Reactions.
+- Shares.
+- Bookmarks.
+- Top-performing posts.
+
+## 20.3 Engagement analytics
+
+- Monthly engagement.
+- Engagement rate.
+- Comments per post.
+- Reactions per post.
+- Active contributors.
+- Repeat contributors.
+- Trending categories.
+
+Define the engagement-rate formula and keep it consistent.
+
+## 20.4 Opportunity analytics
+
+- Fog Jobs attachment clicks.
+- Event attachment clicks.
+- Job application conversions where tracking exists.
+- Event registration conversions where tracking exists.
+- Opportunity discovery from Community.
+
+## 20.5 Promotion analytics
+
+- Campaign impressions.
+- Campaign clicks.
+- Click-through rate.
+- Campaign performance.
+- Paid revenue.
+- Active and expired campaigns.
+
+## 20.6 Admin visualizations
+
+Use clear:
+
+- KPI cards.
+- Line charts.
+- Bar charts.
+- Trend indicators.
+- Date filters.
+- Monthly comparison.
+- Category breakdowns.
+
+Make charts readable and consistent with the FOGSLY design system.
+
+---
+
+# PART 21 — BACKEND ARCHITECTURE
+
+Use the existing NestJS architecture.
+
+Potential modules:
+
+- CommunityPostsModule.
+- CommunityCategoriesModule.
+- CommunityTagsModule.
+- CommunityMentionsModule.
+- CommunityAttachmentsModule.
+- CommunityReactionsModule.
+- CommunityCommentsModule.
+- CommunityFollowsModule.
+- CommunityConnectionsModule.
+- CommunityMessagingModule.
+- CommunityBookmarksModule.
+- OpportunityRatingsModule.
+- CommunityNotificationsModule.
+- CommunityReportsModule.
+- CommunityModerationModule.
+- CommunityPromotionsModule.
+- CommunityAnalyticsModule.
+- CommunityAdminModule.
+
+These are logical boundaries, not instructions to create unnecessary duplicate modules.
+
+Follow existing project conventions.
+
+## 21.1 API requirements
+
+Use:
+
+- DTO validation.
+- Authorization guards.
+- Service-layer business logic.
+- Consistent response structures.
+- Error handling.
+- Pagination.
+- Input sanitization.
+- Server-side permissions.
+
+Do not rely on frontend-only permission checks.
+
+## 21.2 Proposed endpoints
+
+Adapt to the existing API naming conventions.
+
+Posts:
+- GET /community/posts
+- GET /community/posts/:id
+- POST /community/posts
+- PATCH /community/posts/:id
+- DELETE /community/posts/:id
+- GET /community/my-posts
+
+Reactions:
+- POST /community/posts/:id/reactions
+- DELETE /community/posts/:id/reactions
+
+Comments:
+- GET /community/posts/:id/comments
+- POST /community/posts/:id/comments
+- PATCH /community/comments/:id
+- DELETE /community/comments/:id
+
+Connections:
+- POST /community/connections/requests
+- GET /community/connections/requests
+- POST /community/connections/requests/:id/accept
+- POST /community/connections/requests/:id/decline
+- DELETE /community/connections/:id
+
+Following:
+- POST /community/users/:id/follow
+- DELETE /community/users/:id/follow
+
+Messaging:
+- GET /community/conversations
+- POST /community/conversations
+- GET /community/conversations/:id/messages
+- POST /community/conversations/:id/messages
+
+Bookmarks:
+- POST /community/posts/:id/bookmark
+- DELETE /community/posts/:id/bookmark
+- GET /community/bookmarks
+
+Ratings:
+- POST /opportunities/:id/ratings
+- PATCH /opportunities/:id/ratings/:ratingId
+- DELETE /opportunities/:id/ratings/:ratingId
+- GET /opportunities/:id/ratings
+
+Reports:
+- POST /community/reports
+
+Notifications:
+- GET /community/notifications
+- PATCH /community/notifications/:id/read
+- POST /community/notifications/read-all
+
+Admin:
+- GET /admin/community/overview
+- GET /admin/community/posts
+- GET /admin/community/reports
+- GET /admin/community/users
+- GET /admin/community/analytics
+
+These are suggested routes. Reuse the existing API conventions and avoid duplicating existing endpoints.
+
+---
+
+# PART 22 — DATABASE ARCHITECTURE
+
+Inspect the existing database and ORM first.
+
+Reuse existing user IDs and source module records.
+
+Potential entities:
+
+- CommunityPost.
+- CommunityPostMedia.
+- CommunityCategory.
+- CommunityTag.
+- CommunityPostKeyword.
+- CommunityMention.
+- CommunityPostAttachment.
+- CommunityReaction.
+- CommunityComment.
+- CommunityFollow.
+- CommunityConnectionRequest.
+- CommunityConnection.
+- CommunityConversation.
+- CommunityMessage.
+- CommunityBookmark.
+- OpportunityRating.
+- CommunityNotification.
+- CommunityReport.
+- CommunityModerationAction.
+- CommunityPromotion.
+- CommunityPromotionPackage.
+- CommunityPromotionPayment.
+- CommunityAnalyticsEvent.
+
+Add suitable:
+
+- Primary keys.
+- Foreign keys.
+- Unique constraints.
+- Indexes.
+- Timestamps.
+- Soft deletion where appropriate.
+- Status fields.
+- Audit information.
+
+Prevent duplicate reactions, connections, ratings and bookmarks through proper constraints and server-side validation.
+
+Do not create duplicate users, jobs or events.
+
+Prepare the identity architecture for a future unified FOGSLY professional profile.
+
+---
+
+# PART 23 — SECURITY AND PRIVACY
+
+Implement:
+
+- Authentication.
+- Role-based permissions.
+- Admin-only routes.
+- Moderator-only actions.
+- Server-side validation.
+- Rate limiting.
+- Spam protection.
+- Safe image uploads.
+- Content sanitization.
+- Private messaging access controls.
+- Blocked-user enforcement.
+- Payment verification.
+- Audit logs.
+- Secure access to uploaded media where required.
+
+Public Community posts are visible to registered Community members after approval.
+
+Bookmarks and private messages must remain private.
+
+Never expose private user information through public APIs.
+
+---
+
+# PART 24 — PERFORMANCE AND RELIABILITY
+
+Implement:
+
+- Feed pagination or infinite scrolling.
+- Lazy loading.
+- Image optimization.
+- Efficient database queries.
+- Database indexes.
+- API caching where suitable.
+- Background processing for appropriate tasks.
+- Notification delivery safeguards.
+- Upload retry handling.
+- Error boundaries.
+- Loading states.
+- Empty states.
+- Retry actions.
+- Duplicate-submission prevention.
+
+Avoid unnecessarily complex infrastructure.
+
+Use the existing deployment and application conventions.
+
+---
+
+# PART 25 — UI PAGES AND COMPONENT INVENTORY
+
+Build and complete the following user-facing screens.
+
+1. Community Home.
+2. For You Feed.
+3. Trending Feed.
+4. Latest Feed.
+5. Category Feed.
+6. Search Results.
+7. Create Post.
+8. Edit Post.
+9. Post Detail.
+10. My Posts.
+11. Pending Posts.
+12. Rejected Posts.
+13. My Activity.
+14. Bookmarks.
+15. Followers.
+16. Following.
+17. Connections.
+18. Connection Requests.
+19. Basic Community Profile.
+20. Notifications.
+21. Messages Inbox.
+22. Conversation Detail.
+23. Opportunity Rating Dialog.
+24. Opportunity Reviews.
+25. Top People.
+26. Promote Event.
+27. Promotion Package Selection.
+28. Promotion Status.
+29. Community Settings.
+30. Community Admin Dashboard.
+
+Build reusable components instead of duplicating page-specific code.
+
+---
+
+# PART 26 — REFERENCE DESIGN INSPIRATION
+
+Use the provided Snikus master canvas as a design and UX reference.
+
+Study its documented patterns, including:
+
+- Flat professional card design.
+- Clean community feed.
+- Trending and new discussion sorting.
+- Inline comment threads.
+- @Mention interactions.
+- In-app share modal.
+- Rich shared-content previews.
+- Notification grouping.
+- Professional profile presentation.
+- Star-rating breakdowns.
+- Written reviews.
+- Search autocomplete.
+- Settings and privacy controls.
+
+Translate only the relevant interaction and visual patterns into FOGSLY.
+
+Do not copy Snikus branding, exact layouts, text, PHP architecture, startup launch system, karma model or unrelated modules.
+
+FOGSLY must have its own recognizable interface and visual identity.
+
+---
+
+# PART 27 — IMPLEMENTATION ORDER
+
+Work in structured phases.
+
+## PHASE 0 — AUDIT
+
+- Inspect existing project.
+- Inspect browser preview.
+- Inspect frontend and backend.
+- Inspect database.
+- Inspect current Community.
+- Identify reusable components.
+- Identify incomplete functionality.
+- Prepare implementation plan.
+
+## PHASE 1 — DESIGN SYSTEM AND FRONTEND
+
+- Establish consistent FOGSLY design tokens.
+- Upgrade global Community layout.
+- Upgrade desktop UI.
+- Build mobile layout.
+- Build reusable components.
+- Build feed.
+- Build composer.
+- Build post cards.
+- Build categories and search.
+- Build basic profile screens.
+
+## PHASE 2 — CORE BACKEND AND FEED
+
+- Posts.
+- Media.
+- Categories.
+- Keywords.
+- Tags.
+- Mentions.
+- Feed APIs.
+- Publishing status.
+- Moderation workflow.
+- Search.
+- Pagination.
+
+## PHASE 3 — COMMUNITY INTERACTIONS
+
+- Reactions.
+- Comments.
+- Replies.
+- Following.
+- Connections.
+- Bookmarks.
+- Sharing.
+- Notifications.
+
+## PHASE 4 — OPPORTUNITY INTEGRATIONS
+
+- Fog Jobs attachments.
+- Events attachments.
+- Source record validation.
+- Listing previews.
+- Original listing navigation.
+- Expiry and unavailable states.
+
+## PHASE 5 — TRUST AND PROFESSIONAL NETWORKING
+
+- Ratings.
+- Reviews.
+- Verification.
+- Top People ranking.
+- Private messaging between connections.
+- Blocking.
+- Reporting.
+
+## PHASE 6 — ADMIN AND MONETIZATION
+
+- Admin dashboard.
+- Moderation management.
+- User management.
+- Categories management.
+- Ratings management.
+- Reports management.
+- Announcements.
+- Paid event promotion.
+- Promotional packages.
+- Payment integration.
+- Campaign analytics.
+
+## PHASE 7 — FINAL TESTING
+
+- Run frontend.
+- Run backend.
+- Run migrations.
+- Test every workflow.
+- Fix errors.
+- Check responsiveness.
+- Check browser console.
+- Check API errors.
+- Check database integrity.
+- Confirm all protected routes.
+- Verify actual application behavior.
+
+Do not claim completion based on screenshots alone.
+
+---
+
+# PART 28 — REQUIRED QUALITY STANDARDS
+
+The final product must satisfy these standards:
+
+### UI/UX
+
+- Premium appearance.
+- Consistent FOGSLY branding.
+- Professional typography.
+- Clean cards.
+- Responsive layouts.
+- Consistent spacing.
+- Smooth interactions.
+- Proper empty/loading/error states.
+
+### Functionality
+
+- No dead buttons.
+- No fake submission success.
+- No static-only forms.
+- No hardcoded user identities.
+- No fake connection requests.
+- No simulated payments.
+- No fake rating counts.
+- No fabricated analytics.
+
+### Architecture
+
+- Reuse existing modules.
+- Reuse authentication.
+- Reuse user identities.
+- Reuse source opportunity records.
+- Maintain clean API boundaries.
+- Maintain database integrity.
+- Use real server-side authorization.
+
+### Testing
+
+- Test real user flows.
+- Test admin flows.
+- Test moderator flows.
+- Test mobile layouts.
+- Test desktop layouts.
+- Test errors and edge cases.
+
+---
+
+# PART 29 — DEFINITION OF DONE
+
+The Community is not finished merely because the UI is complete.
+
+It is complete only when:
+
+1. Users can access the Community.
+2. Users can create posts.
+3. Every user post enters review.
+4. Approved posts appear in feeds.
+5. Rejected posts remain unpublished.
+6. Users can separately add keywords, tags and mentions.
+7. Images upload successfully.
+8. Existing jobs can be attached.
+9. Existing events can be attached.
+10. Attachments do not duplicate source records.
+11. Feed sorting works.
+12. Reactions work.
+13. Comments and replies work.
+14. Follow/unfollow works.
+15. Connection requests work.
+16. Privacy settings work.
+17. Accepted connections can message each other.
+18. Posts can be shared with connections.
+19. Bookmarks work.
+20. Ratings follow eligibility rules.
+21. Top People ranking uses valid data.
+22. Notifications work.
+23. Reporting works.
+24. Moderation works.
+25. Admin permissions work.
+26. Paid promotion workflow is correctly integrated.
+27. Payment status is verified.
+28. Analytics use actual data.
+29. Mobile layout works.
+30. Desktop layout works.
+31. No critical runtime errors remain.
+32. Existing FOGSLY functionality remains intact.
+
+---
+
+# PART 30 — FINAL EXECUTION COMMAND
+
+Now begin upgrading the existing FOGSLY Community.
+
+Do not generate another specification instead of doing the work.
+
+Do not stop at planning.
+
+Do not rebuild the project unnecessarily.
+
+First inspect the workspace and existing implementation.
+
+Then execute the work in logical, testable stages.
+
+Prioritize the core Community experience, then integrate advanced functionality.
+
+If any external dependency is missing, identify it clearly and implement the parts that can be completed safely without pretending the integration is active.
+
+If a requirement conflicts with the actual existing architecture, explain the conflict and propose the least disruptive solution.
+
+After implementation:
+
+- Start the actual application.
+- Run the backend and frontend.
+- Inspect the result in the browser.
+- Test all major user flows.
+- Fix issues.
+- Confirm the local development URL.
+- Provide a clear implementation report.
+
+The final result must be a fully upgraded FOGSLY Community, not a standalone design mockup.
+
+**BUILD A PREMIUM, TRUSTED, OPPORTUNITY-DRIVEN PROFESSIONAL COMMUNITY THAT FEELS LIKE A NATURAL AND POWERFUL PART OF FOGSLY.**

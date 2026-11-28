@@ -17,7 +17,7 @@ interface HomePageProps {
 
 const HomePage: React.FC<HomePageProps> = ({ navigate, isLoggedIn }) => {
   return (
-    <main className="w-full min-h-screen bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] transition-colors duration-300 overflow-x-hidden">
+    <div className="w-full min-h-screen bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] transition-colors duration-300 overflow-x-hidden">
       {/* 1. HeroSection */}
       <HeroSection navigate={navigate} />
 
@@ -47,7 +47,7 @@ const HomePage: React.FC<HomePageProps> = ({ navigate, isLoggedIn }) => {
 
       {/* 9. ContactForm */}
       <ContactForm navigate={navigate} />
-    </main>
+    </div>
   );
 };
 
