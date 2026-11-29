@@ -13,6 +13,10 @@ import {
   Trophy,
   BadgeCheck,
   ArrowRight,
+  MessageSquare,
+  Calendar,
+  Activity,
+  UserCheck,
 } from 'lucide-react';
 import {
   CommunityAuthor,
@@ -22,6 +26,7 @@ import {
   CommunityPostType,
 } from './types';
 import { MemberRankBadge } from './MemberRankBadge';
+import { MemberAvatar } from './MemberAvatar';
 
 interface CommunitySidebarLeftProps {
   currentAuthor: CommunityAuthor;
@@ -103,18 +108,15 @@ export const CommunitySidebarLeft: React.FC<CommunitySidebarLeftProps> = ({
           }}
           className="w-full flex items-center gap-3 text-left group pb-3"
         >
-          {isSignedIn && !isPreviewMode && currentAuthor.avatar && !currentAuthor.avatar.includes('dicebear') ? (
-            <img
-              src={currentAuthor.avatar}
-              alt={displayName}
-              referrerPolicy="no-referrer"
-              className="w-9 h-9 rounded-full object-cover shrink-0 border border-[#E5EAF2] dark:border-slate-700"
-            />
-          ) : (
-            <div className="w-9 h-9 rounded-full bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] font-bold text-sm flex items-center justify-center shrink-0">
-              {displayName.charAt(0).toUpperCase()}
-            </div>
-          )}
+          <MemberAvatar
+            src={
+              currentAuthor.avatar && !currentAuthor.avatar.includes('dicebear')
+                ? currentAuthor.avatar
+                : null
+            }
+            name={displayName}
+            size="md"
+          />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-[13.5px] font-bold text-[#081440] dark:text-white truncate group-hover:text-[#1D4ED8] dark:group-hover:text-[#489FFF] transition-colors leading-tight">
               <span className="truncate">{displayName}</span>
@@ -201,6 +203,33 @@ export const CommunitySidebarLeft: React.FC<CommunitySidebarLeftProps> = ({
 
           <button
             type="button"
+            onClick={() => onSelectSection('following')}
+            className={navItemClass(activeSection === 'following')}
+          >
+            <span className="flex items-center gap-2.5">
+              <UserCheck className="w-4 h-4 shrink-0" />
+              Following
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectSection('messages')}
+            className={navItemClass(activeSection === 'messages')}
+          >
+            <span className="flex items-center gap-2.5">
+              <MessageSquare className="w-4 h-4 shrink-0" />
+              Messages
+            </span>
+            {counts.unreadMessages > 0 && (
+              <span className="text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-md bg-[#2563EB]/10 text-[#2563EB] dark:bg-[#489FFF]/20 dark:text-[#489FFF]">
+                {counts.unreadMessages}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={() => onSelectSection('bookmarks')}
             className={navItemClass(activeSection === 'bookmarks')}
           >
@@ -230,6 +259,17 @@ export const CommunitySidebarLeft: React.FC<CommunitySidebarLeftProps> = ({
                 {counts.myPosts}
               </span>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectSection('my-activity')}
+            className={navItemClass(activeSection === 'my-activity')}
+          >
+            <span className="flex items-center gap-2.5">
+              <Activity className="w-4 h-4 shrink-0" />
+              My activity
+            </span>
           </button>
 
           {isAdmin && (
@@ -311,6 +351,17 @@ export const CommunitySidebarLeft: React.FC<CommunitySidebarLeftProps> = ({
             <span className="flex items-center gap-2.5">
               <Trophy className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
               Top people
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectSection('promote-event')}
+            className={navItemClass(activeSection === 'promote-event')}
+          >
+            <span className="flex items-center gap-2.5">
+              <Calendar className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+              Promote an event
             </span>
           </button>
         </div>

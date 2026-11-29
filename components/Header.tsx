@@ -38,13 +38,13 @@ import {
 import { type Theme, type Route } from '../types';
 import { Button } from './ui/Button';
 import ModulesDropdown from './ModulesDropdown';
-import { User as FirebaseUser } from '../firebase/types/user';
-import { getUserData } from '../firebase/services/userService';
-import { subscribeToUnreadCount as subscribeToP2PUnreadCount, subscribeToConversations as subscribeToP2PConversations } from '../firebase/services/publicChatService';
-import { subscribeToConversations as subscribeToBrandConversations } from '../firebase/services/messageService';
+import { User as AppUser } from '../types/user';
+import { getUserData } from '../services/userService';
+import { subscribeToUnreadCount as subscribeToP2PUnreadCount, subscribeToConversations as subscribeToP2PConversations } from '../services/publicChatService';
+import { subscribeToConversations as subscribeToBrandConversations } from '../services/messageService';
 import { useScrollingNavigate } from '../utils/navigationUtils';
-import { useBrand } from '../firebase/hooks/useBrand';
-import { getUserEarnings } from '../firebase/services/earningsService';
+import { useBrand } from '../hooks/useBrand';
+import { getUserEarnings } from '../services/earningsService';
 import { formatFog } from '../utils/fogCoinUtils';
 import { INITIAL_JOBS } from './jobs/jobsData';
 import { INITIAL_EVENTS } from './events/eventsData';
@@ -57,7 +57,7 @@ interface HeaderProps {
   navigate: (route: Route, params?: 'login' | 'signup' | Record<string, any>) => void;
   isLoggedIn: boolean;
   onLogout: () => void;
-  currentUser: FirebaseUser | null;
+  currentUser: AppUser | null;
   enableBottomMobileBar?: boolean;
   currentRoute?: Route;
   onOpenShortcuts?: () => void;

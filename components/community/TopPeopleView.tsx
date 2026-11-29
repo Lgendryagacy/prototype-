@@ -1,8 +1,9 @@
 import React, { useState, useMemo } from 'react';
-import { Trophy, Star, ShieldCheck, Info, Briefcase, Calendar, Award } from 'lucide-react';
+import { Trophy, Star, ShieldCheck, Info, Briefcase, Calendar, Award, Search, BadgeCheck, X } from 'lucide-react';
 import { CommunityAuthor, OpportunityRating } from './types';
-import { computeTopPeopleLeaderboard } from '../../firebase/services/communityService';
+import { computeTopPeopleLeaderboard } from '../../services/communityService';
 import { MemberRankBadge } from './MemberRankBadge';
+import { MemberAvatar } from './MemberAvatar';
 
 interface TopPeopleViewProps {
   ratings: OpportunityRating[];
@@ -17,6 +18,8 @@ export const TopPeopleView: React.FC<TopPeopleViewProps> = ({
 }) => {
   const [providerFilter, setProviderFilter] = useState<'all' | 'job' | 'event'>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
 
   const availableCategories = useMemo(() => {
     const set = new Set<string>();
@@ -28,10 +31,25 @@ export const TopPeopleView: React.FC<TopPeopleViewProps> = ({
     return Array.from(set).sort();
   }, [ratings]);
 
-  const ranked = useMemo(
+  const rankedBase = useMemo(
     () => computeTopPeopleLeaderboard(ratings, members, providerFilter, categoryFilter),
     [ratings, members, providerFilter, categoryFilter]
   );
+
+  const ranked = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return rankedBase.filter((entry) => {
+      const memberObj = members.find((m) => m.id === entry.providerId);
+      if (verifiedOnly && !memberObj?.verified) return false;
+      if (!q) return true;
+      return (
+        entry.providerName.toLowerCase().includes(q) ||
+        entry.providerUsername.toLowerCase().includes(q) ||
+        entry.providerHeadline.toLowerCase().includes(q) ||
+        entry.primaryCategory.toLowerCase().includes(q)
+      );
+    });
+  }, [rankedBase, members, searchQuery, verifiedOnly]);
 
   return (
     <div className="space-y-4">
@@ -59,46 +77,85 @@ export const TopPeopleView: React.FC<TopPeopleViewProps> = ({
           </div>
         </div>
 
-        {/* Filters */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {[
-              { id: 'all', label: 'Top Opportunity Providers', icon: Award },
-              { id: 'job', label: 'Top Job Providers', icon: Briefcase },
-              { id: 'event', label: 'Top Event Organizers', icon: Calendar },
-            ].map((tab) => {
-              const Icon = tab.icon;
-              const active = providerFilter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setProviderFilter(tab.id as 'all' | 'job' | 'event')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                    active
-                      ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  {tab.label}
-                </button>
-              );
-            })}
+        {/* Filters & Search */}
+        <div className="mt-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { id: 'all', label: 'Top Opportunity Providers', icon: Award },
+                { id: 'job', label: 'Top Job Providers', icon: Briefcase },
+                { id: 'event', label: 'Top Event Organizers', icon: Calendar },
+              ].map((tab) => {
+                const Icon = tab.icon;
+                const active = providerFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setProviderFilter(tab.id as 'all' | 'job' | 'event')}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <select
+              aria-label="Filter leaderboard by category"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="px-3 py-1.5 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-700 dark:text-slate-200"
+            >
+              <option value="all">All Categories</option>
+              {availableCategories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="px-3 py-1.5 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-700 dark:text-slate-200"
-          >
-            <option value="all">All Categories</option>
-            {availableCategories.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search providers by name, @username, or skill..."
+                className="w-full pl-8 pr-8 py-1.5 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear leaderboard search"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              aria-pressed={verifiedOnly}
+              onClick={() => setVerifiedOnly((v) => !v)}
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+                verifiedOnly
+                  ? 'border-[#2563EB] bg-[#EFF6FF] text-[#2563EB] dark:border-[#489FFF] dark:bg-[#489FFF]/15 dark:text-[#489FFF]'
+                  : 'border-[#E5EAF2] dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-[#489FFF]'
+              }`}
+            >
+              <BadgeCheck className="w-3.5 h-3.5" />
+              <span>Verified Only</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -113,6 +170,20 @@ export const TopPeopleView: React.FC<TopPeopleViewProps> = ({
             <p className="text-xs text-slate-500">
               Providers appear here once eligible opportunities receive credible verified ratings.
             </p>
+            {(searchQuery || verifiedOnly || providerFilter !== 'all' || categoryFilter !== 'all') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setVerifiedOnly(false);
+                  setProviderFilter('all');
+                  setCategoryFilter('all');
+                }}
+                className="mt-1 text-xs font-semibold text-[#2563EB] dark:text-[#489FFF] hover:underline"
+              >
+                Reset leaderboard filters
+              </button>
+            )}
           </div>
         ) : (
           ranked.map((entry) => {
@@ -137,20 +208,23 @@ export const TopPeopleView: React.FC<TopPeopleViewProps> = ({
                     #{entry.rank}
                   </div>
 
-                  <img
+                  <MemberAvatar
                     src={entry.providerAvatar}
-                    alt={entry.providerName}
-                    referrerPolicy="no-referrer"
-                    className="w-11 h-11 rounded-full object-cover border border-[#E5EAF2] dark:border-slate-700 shrink-0"
+                    name={entry.providerName}
+                    size="lg"
+                    className="w-11 h-11"
                   />
 
                   <div className="min-w-0">
                     <button
                       type="button"
                       onClick={() => memberObj && onOpenProfile(memberObj)}
-                      className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white hover:text-[#489FFF] max-w-full text-left"
+                      className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white hover:text-[#2563EB] dark:hover:text-[#489FFF] max-w-full text-left"
                     >
                       <span className="truncate">{entry.providerName}</span>
+                      {memberObj?.verified && (
+                        <BadgeCheck className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF] shrink-0" />
+                      )}
                       <MemberRankBadge
                         rank={memberObj?.rank}
                         seedId={entry.providerId || entry.providerUsername}

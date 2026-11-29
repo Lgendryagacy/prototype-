@@ -1,5 +1,5 @@
-import { getFogCoinSettings } from '../firebase/services/fogCoinSettingsService';
-import { FogCoinSettings, DEFAULT_FOG_COIN_SETTINGS } from '../firebase/types/fogCoinSettings';
+import { getFogCoinSettings } from '../services/fogCoinSettingsService';
+import { FogCoinSettings, DEFAULT_FOG_COIN_SETTINGS } from '../types/fogCoinSettings';
 
 let cachedSettings: FogCoinSettings | null = null;
 let cacheExpiry: number = 0;

@@ -142,6 +142,16 @@ export const VerifiedPerksView: React.FC<VerifiedPerksViewProps> = ({
             <p className="mt-1.5 text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
               Build immediate credibility with a verified blue checkmark across Community posts, nested discussions, Top People rankings, and opportunity reviews.
             </p>
+            <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-800 text-xs">
+              <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">Preview</span>
+              <span className="font-bold text-[#081440] dark:text-white">
+                {organizationOrHandle.trim() || currentUserName}
+              </span>
+              <BadgeCheck className="w-4 h-4 text-[#2563EB] dark:text-[#489FFF]" />
+              <span className="text-[11px] font-medium text-[#2563EB] dark:text-[#489FFF]">
+                {selectedPlan.badgeLabel}
+              </span>
+            </div>
           </div>
 
           <div className="inline-flex items-center rounded-xl bg-[#F5F7FB] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-800 p-1">
@@ -203,7 +213,7 @@ export const VerifiedPerksView: React.FC<VerifiedPerksViewProps> = ({
               <button
                 type="button"
                 onClick={onDeactivatePreview}
-                className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11.5px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+                className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11.5px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 Reset status
               </button>
@@ -344,9 +354,7 @@ export const VerifiedPerksView: React.FC<VerifiedPerksViewProps> = ({
           <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-[#489FFF] shrink-0" />
             <span>
-              {isPreviewMode
-                ? 'Local preview: Submitting activates your Blue Tick badge locally for testing without real billing.'
-                : 'Cloud request: Submitted for billing verification & admin blue-tick activation.'}
+              Instant Activation: Your Blue Tick badge enables immediately across Community posts and profile cards.
             </span>
           </p>
           <button
@@ -354,7 +362,7 @@ export const VerifiedPerksView: React.FC<VerifiedPerksViewProps> = ({
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#081440] hover:bg-[#0e205e] dark:bg-[#489FFF] dark:hover:bg-[#3b8ee6] text-white dark:text-[#081440] text-xs font-semibold transition-colors"
           >
             <BadgeCheck className="w-4 h-4" />
-            <span>{isPreviewMode ? 'Activate Blue Tick Preview' : 'Submit Verification Request'}</span>
+            <span>Activate Blue Tick</span>
           </button>
         </div>
       </form>

@@ -9,6 +9,7 @@ import {
   ExternalLink,
   BarChart3,
   Receipt,
+  Eye,
 } from 'lucide-react';
 import {
   EventPromotionCampaign,
@@ -229,6 +230,37 @@ export const PromoteEventView: React.FC<PromoteEventViewProps> = ({
             />
           </div>
         </div>
+
+        {/* Live Sponsored Placement Preview */}
+        {selectedEvent && selectedPackage && (
+          <div className="p-3.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/60 border border-[#DBEAFE] dark:border-[#1E3A5F] space-y-2">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="inline-flex items-center gap-1.5 font-bold text-[#081440] dark:text-[#489FFF]">
+                <Eye className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" />
+                <span>Live Placement Preview ({selectedPackage.placement.replace('_', ' ')})</span>
+              </span>
+              <span className="font-bold uppercase tracking-wider text-[#2563EB] dark:text-[#489FFF]">
+                {selectedPackage.label}
+              </span>
+            </div>
+            <div className="p-3 rounded-lg bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[11px] text-slate-500">
+                  {selectedEvent.startDate} · {selectedEvent.location || selectedEvent.type}
+                </div>
+                <div className="text-xs font-bold text-[#081440] dark:text-white truncate mt-0.5">
+                  {selectedEvent.title}
+                </div>
+                <div className="text-[11px] text-slate-500 truncate">
+                  Hosted by {selectedEvent.organizerName || selectedEvent.host}
+                </div>
+              </div>
+              <span className="shrink-0 px-2.5 py-1 rounded-lg bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-[11px] font-semibold">
+                View Event
+              </span>
+            </div>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E5EAF2] dark:border-slate-800">
           <div className="flex items-center gap-1.5 text-xs text-slate-500">

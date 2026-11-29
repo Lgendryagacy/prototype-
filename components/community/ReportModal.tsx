@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Flag, ShieldAlert } from 'lucide-react';
 import { ReportReason } from './types';
 import { REPORT_REASON_LABELS } from './communityData';
@@ -34,6 +34,18 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   const [reason, setReason] = useState<ReportReason>('spam');
   const [explanation, setExplanation] = useState('');
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !target) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -45,8 +57,17 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-      <div className="w-full max-w-md bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Report ${target.targetType}`}
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-4 overflow-y-auto"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto"
+      >
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5EAF2] dark:border-slate-800">
           <div className="flex items-center gap-2">
             <Flag className="w-4 h-4 text-rose-600" />
@@ -57,6 +78,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close report dialog"
             className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-4 h-4" />

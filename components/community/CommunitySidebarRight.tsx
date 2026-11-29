@@ -6,6 +6,8 @@ import {
   Star,
   Check,
   ArrowUpRight,
+  Briefcase,
+  BadgeCheck,
 } from 'lucide-react';
 import {
   CommunityAuthor,
@@ -16,6 +18,7 @@ import {
 import { JobItem } from '../jobs/jobsData';
 import { EventItem } from '../events/eventsData';
 import { MemberRankBadge } from './MemberRankBadge';
+import { MemberAvatar } from './MemberAvatar';
 
 interface CommunitySidebarRightProps {
   posts: CommunityPost[];
@@ -34,6 +37,7 @@ interface CommunitySidebarRightProps {
   onNavigateModule: (module: 'fog-jobs' | 'events', entityId?: string) => void;
   onPromotionClick: (promo: EventPromotionCampaign) => void;
   onPromotionImpression: (promoId: string) => void;
+  activeTopic?: string;
 }
 
 const MONTH_ABBR = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -92,6 +96,7 @@ export const CommunitySidebarRight: React.FC<CommunitySidebarRightProps> = ({
   isPreviewMode,
   followingIds,
   topPeople,
+  liveJobs,
   liveEvents,
   activePromotions,
   onToggleFollow,
@@ -101,6 +106,7 @@ export const CommunitySidebarRight: React.FC<CommunitySidebarRightProps> = ({
   onNavigateModule,
   onPromotionClick,
   onPromotionImpression,
+  activeTopic = '',
 }) => {
   const trackedPromoIds = useRef<Set<string>>(new Set());
 
@@ -213,17 +219,24 @@ export const CommunitySidebarRight: React.FC<CommunitySidebarRightProps> = ({
           Topics the community is actively discussing.
         </p>
 
-        <div className="mt-3 flex flex-wrap gap-2">
-          {trendingTopics.map((topic) => (
-            <button
-              key={topic}
-              type="button"
-              onClick={() => onSelectTopic(topic)}
-              className="inline-flex items-center px-3 py-1 rounded-full bg-[#F1F5F9] dark:bg-slate-800/80 hover:bg-[#EBF3FF] hover:text-[#1D4ED8] dark:hover:bg-[#489FFF]/15 dark:hover:text-[#489FFF] text-[12px] font-medium text-[#1E293B] dark:text-slate-200 transition-colors"
-            >
-              #{topic}
-            </button>
-          ))}
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {trendingTopics.map((topic) => {
+            const isSelected = activeTopic.trim().toLowerCase() === topic.toLowerCase();
+            return (
+              <button
+                key={topic}
+                type="button"
+                onClick={() => onSelectTopic(topic)}
+                className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[12px] font-medium transition-colors whitespace-nowrap ${
+                  isSelected
+                    ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
+                    : 'bg-[#F1F5F9] dark:bg-slate-800/80 hover:bg-[#EBF3FF] hover:text-[#1D4ED8] dark:hover:bg-[#489FFF]/15 dark:hover:text-[#489FFF] text-[#1E293B] dark:text-slate-200'
+                }`}
+              >
+                #{topic}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -236,15 +249,13 @@ export const CommunitySidebarRight: React.FC<CommunitySidebarRightProps> = ({
               Top people
             </h3>
           </div>
-          {!isPreviewMode && (
-            <button
-              type="button"
-              onClick={onOpenTopPeople}
-              className="text-xs font-semibold text-[#2563EB] dark:text-[#489FFF] hover:underline"
-            >
-              Leaderboard
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onOpenTopPeople}
+            className="text-xs font-semibold text-[#2563EB] dark:text-[#489FFF] hover:underline"
+          >
+            Leaderboard
+          </button>
         </div>
         <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-1">
           Active and helpful members in the community.
@@ -261,15 +272,17 @@ export const CommunitySidebarRight: React.FC<CommunitySidebarRightProps> = ({
                   onClick={() => person.authorObj && onOpenProfile(person.authorObj)}
                   className="flex items-center gap-2.5 min-w-0 text-left group"
                 >
-                  <img
+                  <MemberAvatar
                     src={person.avatar}
-                    alt={person.name}
-                    referrerPolicy="no-referrer"
-                    className="w-9 h-9 rounded-full object-cover shrink-0 border border-[#E5EAF2] dark:border-slate-700"
+                    name={person.name}
+                    size="md"
                   />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#081440] dark:text-white truncate group-hover:text-[#2563EB] dark:group-hover:text-[#489FFF] leading-tight">
+                    <div className="flex items-center gap-1 text-[13px] font-bold text-[#081440] dark:text-white truncate group-hover:text-[#2563EB] dark:group-hover:text-[#489FFF] leading-tight">
                       <span className="truncate">{person.name}</span>
+                      {person.authorObj?.verified && (
+                        <BadgeCheck className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF] shrink-0" />
+                      )}
                       <MemberRankBadge
                         rank={person.rank}
                         seedId={person.id || person.username}
@@ -306,15 +319,15 @@ export const CommunitySidebarRight: React.FC<CommunitySidebarRightProps> = ({
           })}
         </div>
 
-        {/* Local Ratings Preview Note Bar */}
+        {/* Transparent Scoring Note Bar */}
         <button
           type="button"
           onClick={onOpenTopPeople}
-          className="mt-3.5 w-full text-left rounded-xl bg-[#FEFCE8] dark:bg-amber-950/30 border border-[#FEF08A] dark:border-amber-800/50 px-3 py-2 flex items-start gap-2 hover:bg-[#FEF9C3] dark:hover:bg-amber-950/50 transition-colors"
+          className="mt-3.5 w-full text-left rounded-xl bg-[#EFF6FF] dark:bg-[#0D1A33] border border-[#DBEAFE] dark:border-[#1E3A5F] px-3 py-2 flex items-start gap-2 hover:bg-[#DBEAFE]/60 dark:hover:bg-[#13223F] transition-colors"
         >
           <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500 shrink-0 mt-0.5" />
-          <span className="text-[11px] text-[#713F12] dark:text-amber-200 leading-snug">
-            <strong className="font-semibold">Local ratings.</strong> Top people are shown for preview only.
+          <span className="text-[11px] text-[#081440] dark:text-slate-200 leading-snug">
+            <strong className="font-semibold">Verified scoring.</strong> Ranked by opportunity ratings across Fog Jobs &amp; Events.
           </span>
         </button>
       </div>
@@ -413,6 +426,54 @@ export const CommunitySidebarRight: React.FC<CommunitySidebarRightProps> = ({
           ))}
         </div>
       </div>
+
+      {/* 4. Fog Jobs Spotlight */}
+      {liveJobs.length > 0 && (
+        <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-4 shadow-[0_1px_2px_rgba(8,20,64,0.03)]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Briefcase className="w-4 h-4 text-[#081440] dark:text-[#489FFF]" />
+              <h3 className="text-[14px] font-bold text-[#081440] dark:text-white">
+                Fog Jobs spotlight
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateModule('fog-jobs')}
+              className="text-xs font-semibold text-[#2563EB] dark:text-[#489FFF] hover:underline whitespace-nowrap"
+            >
+              All jobs
+            </button>
+          </div>
+          <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-1">
+            Open roles shared across the FOGSLY network.
+          </p>
+
+          <div className="mt-3 space-y-2.5">
+            {liveJobs.slice(0, 2).map((job) => (
+              <button
+                key={job.id}
+                type="button"
+                onClick={() => onNavigateModule('fog-jobs', job.id)}
+                className="w-full text-left p-3 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/60 border border-[#E5EAF2] dark:border-slate-800 hover:border-[#489FFF] transition-colors group"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="text-[12.5px] font-bold text-[#081440] dark:text-white group-hover:text-[#2563EB] dark:group-hover:text-[#489FFF] line-clamp-1">
+                    {job.title}
+                  </div>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#2563EB] dark:group-hover:text-[#489FFF] shrink-0" />
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                  {job.companyName} · {job.jobType}
+                </div>
+                <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-1 truncate tabular-nums">
+                  {job.compensation || job.location}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </aside>
   );
 };

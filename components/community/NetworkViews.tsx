@@ -15,6 +15,8 @@ import {
   Lock,
   Plus,
   Star,
+  Search,
+  BadgeCheck,
 } from 'lucide-react';
 import {
   CommunityAuthor,
@@ -28,6 +30,7 @@ import {
 } from './types';
 import { formatRelativeTime, REACTION_META } from './communityData';
 import { MemberRankBadge } from './MemberRankBadge';
+import { MemberAvatar } from './MemberAvatar';
 
 // ============================================================================
 // MY POSTS VIEW
@@ -47,6 +50,7 @@ export const MyPostsView: React.FC<MyPostsViewProps> = ({
   onOpenComposer,
 }) => {
   const [tab, setTab] = useState<'all' | 'approved' | 'pending' | 'rejected' | 'draft'>(initialTab);
+  const [query, setQuery] = useState('');
 
   React.useEffect(() => {
     setTab(initialTab);
@@ -64,10 +68,18 @@ export const MyPostsView: React.FC<MyPostsViewProps> = ({
   );
 
   const filtered = useMemo(() => {
-    if (tab === 'all') return posts;
-    if (tab === 'pending') return posts.filter((p) => p.status === 'pending' || p.status === 'changes_requested');
-    return posts.filter((p) => p.status === tab);
-  }, [posts, tab]);
+    const q = query.trim().toLowerCase();
+    return posts.filter((p) => {
+      if (tab === 'pending' && p.status !== 'pending' && p.status !== 'changes_requested') return false;
+      else if (tab !== 'all' && tab !== 'pending' && p.status !== tab) return false;
+      if (!q) return true;
+      return (
+        (p.title || '').toLowerCase().includes(q) ||
+        p.content.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q)
+      );
+    });
+  }, [posts, tab, query]);
 
   return (
     <div className="space-y-4">
@@ -88,37 +100,78 @@ export const MyPostsView: React.FC<MyPostsViewProps> = ({
           </button>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-1.5">
-          {[
-            { id: 'all', label: 'All', count: counts.all },
-            { id: 'approved', label: 'Posted', count: counts.approved },
-            { id: 'draft', label: 'Drafts', count: counts.draft },
-            { id: 'pending', label: 'Pending Review', count: counts.pending },
-            { id: 'rejected', label: 'Rejected', count: counts.rejected },
-          ].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id as typeof tab)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors tabular-nums ${
-                tab === item.id
-                  ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-              }`}
-            >
-              {item.label} ({item.count})
-            </button>
-          ))}
+        <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { id: 'all', label: 'All', count: counts.all },
+              { id: 'approved', label: 'Posted', count: counts.approved },
+              { id: 'draft', label: 'Drafts', count: counts.draft },
+              { id: 'pending', label: 'Pending Review', count: counts.pending },
+              { id: 'rejected', label: 'Rejected', count: counts.rejected },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id as typeof tab)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors tabular-nums ${
+                  tab === item.id
+                    ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                {item.label} ({item.count})
+              </button>
+            ))}
+          </div>
+          <div className="relative sm:w-56">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter your posts..."
+              className="w-full pl-8 pr-7 py-1.5 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear filter"
+                onClick={() => setQuery('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-10 text-center space-y-2">
+        <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-10 text-center space-y-2.5">
           <FileText className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
           <div className="text-sm font-semibold text-slate-900 dark:text-white">No posts in this view</div>
-          <p className="text-xs text-slate-500">
-            Create a discussion, question, or knowledge-sharing post to contribute to FOGSLY Community.
+          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+            {query
+              ? `No posts matched "${query}". Try clearing your search filter.`
+              : 'Create a discussion, question, poll, or knowledge-sharing post to contribute to FOGSLY Community.'}
           </p>
+          {query ? (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              className="mt-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#E5EAF2] dark:border-slate-700 text-xs font-semibold text-[#2563EB] dark:text-[#489FFF]"
+            >
+              Clear search
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenComposer}
+              className="mt-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-xs font-semibold"
+            >
+              <Plus className="w-3.5 h-3.5" /> Create a Post
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-3.5">{filtered.map((p) => renderPostCard(p))}</div>
@@ -231,7 +284,7 @@ export const MyActivityView: React.FC<MyActivityViewProps> = ({
                     onClick={() => onOpenPost(p.id)}
                     className="w-full text-left p-2.5 rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-800 hover:border-[#489FFF]"
                   >
-                    <div className="text-[11px] font-semibold text-[#489FFF]">
+                    <div className="text-[11px] font-semibold text-[#2563EB] dark:text-[#489FFF]">
                       Reacted: {REACTION_META[rType]?.label || rType}
                     </div>
                     <div className="text-xs font-medium text-slate-900 dark:text-white line-clamp-1 mt-0.5">
@@ -300,6 +353,7 @@ export const FollowingView: React.FC<FollowingViewProps> = ({
   onOpenProfile,
 }) => {
   const [tab, setTab] = useState<'following' | 'followers' | 'discover'>('following');
+  const [query, setQuery] = useState('');
 
   const followingIds = useMemo(
     () => new Set(follows.filter((f) => f.followerId === currentUserId).map((f) => f.followingId)),
@@ -312,11 +366,22 @@ export const FollowingView: React.FC<FollowingViewProps> = ({
   );
 
   const list = useMemo(() => {
+    const q = query.trim().toLowerCase();
     const nonBlocked = members.filter((m) => m.id !== currentUserId && !blockedUserIds.has(m.id));
-    if (tab === 'following') return nonBlocked.filter((m) => followingIds.has(m.id));
-    if (tab === 'followers') return nonBlocked.filter((m) => followerIds.has(m.id));
-    return nonBlocked;
-  }, [members, currentUserId, blockedUserIds, tab, followingIds, followerIds]);
+    const tabFiltered =
+      tab === 'following'
+        ? nonBlocked.filter((m) => followingIds.has(m.id))
+        : tab === 'followers'
+        ? nonBlocked.filter((m) => followerIds.has(m.id))
+        : nonBlocked;
+    if (!q) return tabFiltered;
+    return tabFiltered.filter(
+      (m) =>
+        m.name.toLowerCase().includes(q) ||
+        m.username.toLowerCase().includes(q) ||
+        m.headline.toLowerCase().includes(q)
+    );
+  }, [members, currentUserId, blockedUserIds, tab, followingIds, followerIds, query]);
 
   return (
     <div className="space-y-4">
@@ -325,32 +390,67 @@ export const FollowingView: React.FC<FollowingViewProps> = ({
         <p className="text-xs text-slate-500 mt-0.5">
           Following is one-way to personalize your For You feed without sending a mutual connection request.
         </p>
-        <div className="mt-4 flex flex-wrap gap-1.5">
-          {[
-            { id: 'following', label: `Following (${followingIds.size})` },
-            { id: 'followers', label: `Followers (${followerIds.size})` },
-            { id: 'discover', label: 'Discover Members' },
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id as typeof tab)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums ${
-                tab === t.id
-                  ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+        <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { id: 'following', label: `Following (${followingIds.size})` },
+              { id: 'followers', label: `Followers (${followerIds.size})` },
+              { id: 'discover', label: 'Discover Members' },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id as typeof tab)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums ${
+                  tab === t.id
+                    ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="relative sm:w-56">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search members..."
+              className="w-full pl-8 pr-7 py-1.5 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setQuery('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
       <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl divide-y divide-[#E5EAF2] dark:divide-slate-800">
         {list.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-500">
-            No members in this list yet. Switch to Discover Members to follow active professionals.
+          <div className="p-8 text-center text-xs text-slate-500 space-y-2">
+            <p>
+              {query
+                ? `No members match "${query}".`
+                : 'No members in this list yet. Switch to Discover Members to follow active professionals.'}
+            </p>
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="font-semibold text-[#2563EB] dark:text-[#489FFF] hover:underline"
+              >
+                Clear search
+              </button>
+            )}
           </div>
         ) : (
           list.map((m) => {
@@ -362,15 +462,13 @@ export const FollowingView: React.FC<FollowingViewProps> = ({
                   onClick={() => onOpenProfile(m)}
                   className="flex items-center gap-3 min-w-0 text-left"
                 >
-                  <img
-                    src={m.avatar}
-                    alt={m.name}
-                    referrerPolicy="no-referrer"
-                    className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#E5EAF2] dark:border-slate-700"
-                  />
+                  <MemberAvatar src={m.avatar} name={m.name} size="lg" />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-[#489FFF]">
+                    <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-[#2563EB] dark:hover:text-[#489FFF]">
                       <span className="truncate">{m.name}</span>
+                      {m.verified && (
+                        <BadgeCheck className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF] shrink-0" />
+                      )}
                       <MemberRankBadge rank={m.rank} seedId={m.id || m.username} size="xs" />
                     </div>
                     <div className="text-xs text-slate-500 truncate">
@@ -435,6 +533,7 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
   onOpenSettings,
 }) => {
   const [tab, setTab] = useState<'accepted' | 'incoming' | 'outgoing' | 'discover'>('accepted');
+  const [query, setQuery] = useState('');
 
   const memberById = useMemo(() => {
     const map = new Map<string, CommunityAuthor>();
@@ -442,24 +541,48 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
     return map;
   }, [members]);
 
+  const matchesQuery = (member: CommunityAuthor | undefined) => {
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    if (!member) return false;
+    return (
+      member.name.toLowerCase().includes(q) ||
+      member.username.toLowerCase().includes(q) ||
+      member.headline.toLowerCase().includes(q)
+    );
+  };
+
   const accepted = useMemo(
     () =>
-      connections.filter(
-        (c) =>
-          c.status === 'accepted' &&
-          (c.senderId === currentUserId || c.receiverId === currentUserId)
-      ),
-    [connections, currentUserId]
+      connections.filter((c) => {
+        if (c.status !== 'accepted') return false;
+        if (c.senderId !== currentUserId && c.receiverId !== currentUserId) return false;
+        const otherId = c.senderId === currentUserId ? c.receiverId : c.senderId;
+        return matchesQuery(memberById.get(otherId));
+      }),
+    [connections, currentUserId, memberById, query]
   );
 
   const incoming = useMemo(
-    () => connections.filter((c) => c.status === 'pending' && c.receiverId === currentUserId),
-    [connections, currentUserId]
+    () =>
+      connections.filter(
+        (c) =>
+          c.status === 'pending' &&
+          c.receiverId === currentUserId &&
+          matchesQuery(memberById.get(c.senderId))
+      ),
+    [connections, currentUserId, memberById, query]
   );
 
   const outgoing = useMemo(
-    () => connections.filter((c) => c.status === 'pending' && c.senderId === currentUserId),
-    [connections, currentUserId]
+    () =>
+      connections.filter(
+        (c) =>
+          c.status === 'pending' &&
+          c.senderId === currentUserId &&
+          matchesQuery(memberById.get(c.receiverId))
+      ),
+    [connections, currentUserId, memberById, query]
   );
 
   const relatedUserIds = useMemo(() => {
@@ -479,9 +602,10 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
         (m) =>
           !relatedUserIds.has(m.id) &&
           !blockedUserIds.has(m.id) &&
-          m.id !== 'user-fogsly-official'
+          m.id !== 'user-fogsly-official' &&
+          matchesQuery(m)
       ),
-    [members, relatedUserIds, blockedUserIds]
+    [members, relatedUserIds, blockedUserIds, query]
   );
 
   return (
@@ -505,34 +629,69 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
           </button>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-1.5">
-          {[
-            { id: 'accepted', label: `Connections (${accepted.length})` },
-            { id: 'incoming', label: `Incoming Requests (${incoming.length})` },
-            { id: 'outgoing', label: `Sent Requests (${outgoing.length})` },
-            { id: 'discover', label: `People to Connect (${discoverable.length})` },
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id as typeof tab)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums ${
-                tab === t.id
-                  ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+        <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { id: 'accepted', label: `Connections (${accepted.length})` },
+              { id: 'incoming', label: `Incoming (${incoming.length})` },
+              { id: 'outgoing', label: `Sent (${outgoing.length})` },
+              { id: 'discover', label: `Discover (${discoverable.length})` },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id as typeof tab)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums ${
+                  tab === t.id
+                    ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="relative sm:w-52 shrink-0">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search connections..."
+              className="w-full pl-8 pr-7 py-1.5 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear connection search"
+                onClick={() => setQuery('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
       <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl divide-y divide-[#E5EAF2] dark:divide-slate-800">
         {tab === 'accepted' &&
           (accepted.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500">
-              No accepted connections yet. Send connection requests from People to Connect.
+            <div className="p-8 text-center text-xs text-slate-500 space-y-2">
+              <p>
+                {query
+                  ? `No connections match "${query}".`
+                  : 'No accepted connections yet. Send connection requests from Discover.'}
+              </p>
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="font-semibold text-[#2563EB] dark:text-[#489FFF] hover:underline"
+                >
+                  Clear search
+                </button>
+              )}
             </div>
           ) : (
             accepted.map((rec) => {
@@ -546,15 +705,13 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
                     onClick={() => onOpenProfile(other)}
                     className="flex items-center gap-3 min-w-0 text-left"
                   >
-                    <img
-                      src={other.avatar}
-                      alt={other.name}
-                      referrerPolicy="no-referrer"
-                      className="w-10 h-10 rounded-full object-cover shrink-0"
-                    />
+                    <MemberAvatar src={other.avatar} name={other.name} size="lg" />
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-[#489FFF]">
+                      <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-[#2563EB] dark:hover:text-[#489FFF]">
                         <span className="truncate">{other.name}</span>
+                        {other.verified && (
+                          <BadgeCheck className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF] shrink-0" />
+                        )}
                         <MemberRankBadge rank={other.rank} seedId={other.id || other.username} size="xs" />
                       </div>
                       <div className="text-xs text-slate-500 truncate">{other.headline}</div>
@@ -584,7 +741,7 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
         {tab === 'incoming' &&
           (incoming.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">
-              No pending incoming connection requests.
+              {query ? `No incoming requests match "${query}".` : 'No pending incoming connection requests.'}
             </div>
           ) : (
             incoming.map((rec) => {
@@ -597,15 +754,13 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
                     onClick={() => onOpenProfile(sender)}
                     className="flex items-center gap-3 min-w-0 text-left"
                   >
-                    <img
-                      src={sender.avatar}
-                      alt={sender.name}
-                      referrerPolicy="no-referrer"
-                      className="w-10 h-10 rounded-full object-cover shrink-0"
-                    />
+                    <MemberAvatar src={sender.avatar} name={sender.name} size="lg" />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white truncate">
                         <span className="truncate">{sender.name}</span>
+                        {sender.verified && (
+                          <BadgeCheck className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF] shrink-0" />
+                        )}
                         <MemberRankBadge rank={sender.rank} seedId={sender.id || sender.username} size="xs" />
                       </div>
                       <div className="text-xs text-slate-500 truncate">{sender.headline}</div>
@@ -635,7 +790,7 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
         {tab === 'outgoing' &&
           (outgoing.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">
-              No outgoing pending connection requests.
+              {query ? `No outgoing requests match "${query}".` : 'No outgoing pending connection requests.'}
             </div>
           ) : (
             outgoing.map((rec) => {
@@ -648,15 +803,13 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
                     onClick={() => onOpenProfile(receiver)}
                     className="flex items-center gap-3 min-w-0 text-left"
                   >
-                    <img
-                      src={receiver.avatar}
-                      alt={receiver.name}
-                      referrerPolicy="no-referrer"
-                      className="w-10 h-10 rounded-full object-cover shrink-0"
-                    />
+                    <MemberAvatar src={receiver.avatar} name={receiver.name} size="lg" />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white truncate">
                         <span className="truncate">{receiver.name}</span>
+                        {receiver.verified && (
+                          <BadgeCheck className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF] shrink-0" />
+                        )}
                         <MemberRankBadge rank={receiver.rank} seedId={receiver.id || receiver.username} size="xs" />
                       </div>
                       <div className="text-xs text-slate-500 truncate">
@@ -678,8 +831,21 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
 
         {tab === 'discover' &&
           (discoverable.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500">
-              You have already connected with or requested all active members.
+            <div className="p-8 text-center text-xs text-slate-500 space-y-2">
+              <p>
+                {query
+                  ? `No discoverable members match "${query}".`
+                  : 'You have already connected with or requested all active members.'}
+              </p>
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="font-semibold text-[#2563EB] dark:text-[#489FFF] hover:underline"
+                >
+                  Clear search
+                </button>
+              )}
             </div>
           ) : (
             discoverable.map((m) => {
@@ -691,15 +857,13 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
                     onClick={() => onOpenProfile(m)}
                     className="flex items-center gap-3 min-w-0 text-left"
                   >
-                    <img
-                      src={m.avatar}
-                      alt={m.name}
-                      referrerPolicy="no-referrer"
-                      className="w-10 h-10 rounded-full object-cover shrink-0"
-                    />
+                    <MemberAvatar src={m.avatar} name={m.name} size="lg" />
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-[#489FFF]">
+                      <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-[#2563EB] dark:hover:text-[#489FFF]">
                         <span className="truncate">{m.name}</span>
+                        {m.verified && (
+                          <BadgeCheck className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF] shrink-0" />
+                        )}
                         <MemberRankBadge rank={m.rank} seedId={m.id || m.username} size="xs" />
                       </div>
                       <div className="text-xs text-slate-500 truncate">{m.headline}</div>
@@ -736,30 +900,84 @@ interface BookmarksViewProps {
   renderPostCard: (post: CommunityPost) => React.ReactNode;
 }
 
-export const BookmarksView: React.FC<BookmarksViewProps> = ({ posts, renderPostCard }) => (
-  <div className="space-y-4">
-    <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-5">
-      <div className="flex items-center gap-2">
-        <Bookmark className="w-5 h-5 text-[#081440] dark:text-[#489FFF]" />
-        <h1 className="text-lg font-bold text-[#081440] dark:text-white">Saved Bookmarks</h1>
+export const BookmarksView: React.FC<BookmarksViewProps> = ({ posts, renderPostCard }) => {
+  const [query, setQuery] = useState('');
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return posts;
+    return posts.filter(
+      (p) =>
+        (p.title || '').toLowerCase().includes(q) ||
+        p.content.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        p.author.name.toLowerCase().includes(q)
+    );
+  }, [posts, query]);
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <Bookmark className="w-5 h-5 text-[#081440] dark:text-[#489FFF]" />
+            <h1 className="text-lg font-bold text-[#081440] dark:text-white">
+              Saved Bookmarks ({posts.length})
+            </h1>
+          </div>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Your bookmarked discussions and opportunity posts are private to your FOGSLY account.
+          </p>
+        </div>
+        {posts.length > 0 && (
+          <div className="relative sm:w-56">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search saved posts..."
+              className="w-full pl-8 pr-7 py-1.5 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear saved search"
+                onClick={() => setQuery('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
-      <p className="text-xs text-slate-500 mt-0.5">
-        Your bookmarked discussions and opportunity posts are private to your FOGSLY account.
-      </p>
+      {filtered.length === 0 ? (
+        <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-10 text-center space-y-2">
+          <Bookmark className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+          <div className="text-sm font-semibold text-slate-900 dark:text-white">
+            {query ? 'No matching saved posts' : 'No saved posts yet'}
+          </div>
+          <p className="text-xs text-slate-500">
+            {query
+              ? `No saved items match "${query}".`
+              : 'Click Save on any Community post to build your personal reference library.'}
+          </p>
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              className="text-xs font-semibold text-[#2563EB] dark:text-[#489FFF] hover:underline"
+            >
+              Clear search
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-3.5">{filtered.map((p) => renderPostCard(p))}</div>
+      )}
     </div>
-    {posts.length === 0 ? (
-      <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-10 text-center space-y-2">
-        <Bookmark className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
-        <div className="text-sm font-semibold text-slate-900 dark:text-white">No saved posts yet</div>
-        <p className="text-xs text-slate-500">
-          Click Save on any Community post to build your personal reference library.
-        </p>
-      </div>
-    ) : (
-      <div className="space-y-3.5">{posts.map((p) => renderPostCard(p))}</div>
-    )}
-  </div>
-);
+  );
+};
 
 // ============================================================================
 // COMMUNITY SETTINGS VIEW (PRIVACY, BLOCKING, BASIC PROFILE)
@@ -818,13 +1036,21 @@ export const CommunitySettingsView: React.FC<CommunitySettingsViewProps> = ({
         onSubmit={handleSave}
         className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-5 space-y-5"
       >
-        <div>
-          <h1 className="text-lg font-bold text-[#081440] dark:text-white">
-            Community Profile & Privacy Settings
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Uses your central FOGSLY account ID ({settings.userId}) — lightweight Community fields ready for the unified FOGSLY professional profile.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E5EAF2] dark:border-slate-800">
+          <div className="flex items-center gap-3 min-w-0">
+            <MemberAvatar src={settings.avatar} name={displayName || settings.displayName} size="lg" />
+            <div className="min-w-0">
+              <h1 className="text-lg font-bold text-[#081440] dark:text-white truncate">
+                {displayName || settings.displayName}
+              </h1>
+              <p className="text-xs text-slate-500 truncate mt-0.5">
+                @{settings.username} · {headline || 'Community member'}
+              </p>
+            </div>
+          </div>
+          <span className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-800 text-slate-500">
+            Community Profile & Privacy
+          </span>
         </div>
 
         {/* Basic Community Profile */}
@@ -855,11 +1081,15 @@ export const CommunitySettingsView: React.FC<CommunitySettingsViewProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-            Short Community Bio
-          </label>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Short Community Bio
+            </label>
+            <span className="text-[11px] text-slate-400 tabular-nums">{bio.length} / 300</span>
+          </div>
           <textarea
             rows={3}
+            maxLength={300}
             value={bio}
             onChange={(e) => setBio(e.target.value)}
             placeholder="Brief introduction shown on your Community profile..."
@@ -968,12 +1198,7 @@ export const CommunitySettingsView: React.FC<CommunitySettingsViewProps> = ({
             {blockedMembers.map((m) => (
               <div key={m.id} className="py-2.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <img
-                    src={m.avatar}
-                    alt={m.name}
-                    referrerPolicy="no-referrer"
-                    className="w-8 h-8 rounded-full object-cover"
-                  />
+                  <MemberAvatar src={m.avatar} name={m.name} size="md" className="w-8 h-8" />
                   <div>
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
                       <span className="truncate">{m.name}</span>

@@ -6,7 +6,6 @@ import { Button } from '../components/ui/Button';
 import { ArrowLeft, Send, Sparkles, LoaderCircle, Check, CheckCheck } from 'lucide-react';
 import { fullFogServiceBrands, brandMessages as initialMessages } from '../constants';
 import { type Route } from '../types';
-import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
 
 type Message = {
     id: number;
@@ -126,56 +125,12 @@ const MessageBrandPage = ({ navigate, context }: { navigate: (route: Route, cont
     const generateSmartReplies = async () => {
         setIsGenerating(true);
         setError(null);
-        setSmartReplies([]);
-
-        try {
-            if (!process.env.API_KEY) {
-                throw new Error("API key is missing.");
-            }
-            const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-            
-            const conversationHistory = messages
-                .slice(-6) // Take the last 6 messages for context
-                .map(msg => `${msg.sender === 'me' ? 'User' : 'Brand'}: ${msg.text}`)
-                .join('\n');
-            
-            const prompt = `
-                Based on the following conversation history between a user and a service brand on FOGSLY, generate 3 short, relevant, and helpful quick replies for the User. The replies should be based on the last message from the Brand.
-
-                Conversation History:
-                ---
-                ${conversationHistory}
-                ---
-
-                Provide ONLY a valid JSON object with a key "replies" which is an array of strings. For example: {"replies": ["First reply", "Second reply", "Third reply"]}. Do not include any other text or markdown formatting.
-            `;
-
-            const response: GenerateContentResponse = await ai.models.generateContent({
-                model: 'gemini-2.5-flash',
-                contents: prompt,
-            });
-
-            // The response text might contain markdown like ```json ... ```
-            let jsonStr = response.text.trim();
-            if (jsonStr.startsWith('```json')) {
-                jsonStr = jsonStr.substring(7, jsonStr.length - 3).trim();
-            } else if (jsonStr.startsWith('```')) {
-                jsonStr = jsonStr.substring(3, jsonStr.length - 3).trim();
-            }
-
-            const parsed = JSON.parse(jsonStr);
-            if (parsed.replies && Array.isArray(parsed.replies)) {
-                setSmartReplies(parsed.replies.slice(0, 3)); // Ensure only 3 replies
-            } else {
-                throw new Error("Invalid response format from AI.");
-            }
-
-        } catch (err) {
-            console.error("Error generating smart replies:", err);
-            setError("Couldn't generate suggestions. Please try again.");
-        } finally {
-            setIsGenerating(false);
-        }
+        setSmartReplies([
+            'Could you share the estimated timeline and deliverables?',
+            'Sounds great — what details do you need from me to get started?',
+            'Can we review a quick milestone breakdown for this package?'
+        ]);
+        setIsGenerating(false);
     };
 
 

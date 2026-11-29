@@ -19,6 +19,8 @@ import {
   Star,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   Send,
   CornerDownRight,
   BadgeCheck,
@@ -30,6 +32,7 @@ import {
   BarChart2,
   CheckCircle2,
   Clock,
+  Eye,
 } from 'lucide-react';
 import {
   CommunityAuthor,
@@ -43,13 +46,15 @@ import {
 import { JobItem } from '../jobs/jobsData';
 import { EventItem } from '../events/eventsData';
 import { MemberRankBadge } from './MemberRankBadge';
+import { MemberAvatar } from './MemberAvatar';
+import { ResilientMediaImage } from './ResilientMediaImage';
 import {
   POST_TYPE_LABELS,
   REACTION_META,
   formatRelativeTime,
   getTotalReactions,
 } from './communityData';
-import { resolveOpportunityAttachment } from '../../firebase/services/communityService';
+import { resolveOpportunityAttachment } from '../../services/communityService';
 
 interface PostCardProps {
   post: CommunityPost;
@@ -144,7 +149,8 @@ export const PostCard: React.FC<PostCardProps> = ({
   const [editingCommentText, setEditingCommentText] = useState('');
   const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
   const [visibleCommentsCount, setVisibleCommentsCount] = useState(5);
-  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const menuRef = useRef<HTMLDivElement>(null);
   const shareRef = useRef<HTMLDivElement>(null);
@@ -156,9 +162,31 @@ export const PostCard: React.FC<PostCardProps> = ({
       if (shareRef.current && !shareRef.current.contains(e.target as Node)) setShowShareMenu(false);
       if (reactRef.current && !reactRef.current.contains(e.target as Node)) setShowReactionPicker(false);
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowMenu(false);
+        setShowShareMenu(false);
+        setShowReactionPicker(false);
+        setLightboxIndex(null);
+      } else if (lightboxIndex !== null && post.media.length > 1) {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          setLightboxIndex((prev) => (prev === null ? null : (prev + 1) % post.media.length));
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          setLightboxIndex((prev) =>
+            prev === null ? null : (prev - 1 + post.media.length) % post.media.length
+          );
+        }
+      }
+    };
     document.addEventListener('mousedown', onOutside);
-    return () => document.removeEventListener('mousedown', onOutside);
-  }, []);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [lightboxIndex, post.media.length]);
 
   const isOwner = Boolean(currentUserId && post.authorId === currentUserId);
   const myReaction: ReactionType | undefined = currentUserId ? post.userReactions?.[currentUserId] : undefined;
@@ -212,6 +240,37 @@ export const PostCard: React.FC<PostCardProps> = ({
     return found;
   };
 
+  const getMentionSuggestions = (text: string) => {
+    const match = text.match(/(?:^|\s)@([a-zA-Z0-9_.-]{0,24})$/);
+    if (!match) return [];
+    const needle = match[1].toLowerCase();
+    return allMembers
+      .filter(
+        (m) =>
+          m.id !== currentUserId &&
+          (!needle ||
+            m.username.toLowerCase().includes(needle) ||
+            m.name.toLowerCase().includes(needle))
+      )
+      .slice(0, 5);
+  };
+
+  const commentMentionMatches = useMemo(
+    () => getMentionSuggestions(commentInput),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [commentInput, allMembers, currentUserId]
+  );
+
+  const replyMentionMatches = useMemo(
+    () => getMentionSuggestions(replyInput),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [replyInput, allMembers, currentUserId]
+  );
+
+  const applyMentionToken = (currentText: string, username: string) => {
+    return currentText.replace(/(^|\s)@([a-zA-Z0-9_.-]{0,24})$/, `$1@${username} `);
+  };
+
   const handleCommentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = commentInput.trim();
@@ -259,6 +318,12 @@ export const PostCard: React.FC<PostCardProps> = ({
 
   const CurrentReactionIcon = myReaction ? REACTION_ICONS[myReaction] : ThumbsUp;
 
+  const handleCopyWithFeedback = () => {
+    onCopyLink(post);
+    setCopiedLink(true);
+    window.setTimeout(() => setCopiedLink(false), 2000);
+  };
+
   const handleNativeShare = async () => {
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
@@ -271,7 +336,7 @@ export const PostCard: React.FC<PostCardProps> = ({
         // user cancelled
       }
     } else {
-      onCopyLink(post);
+      handleCopyWithFeedback();
     }
     setShowShareMenu(false);
   };
@@ -376,13 +441,13 @@ export const PostCard: React.FC<PostCardProps> = ({
           <button
             type="button"
             onClick={() => onOpenProfile(post.author)}
-            className="shrink-0 focus:outline-none"
+            aria-label={`View profile of ${post.author.name}`}
+            className="shrink-0 focus:outline-none rounded-full"
           >
-            <img
+            <MemberAvatar
               src={post.author.avatar}
-              alt={post.author.name}
-              referrerPolicy="no-referrer"
-              className="w-10 h-10 rounded-full object-cover border border-[#E5EAF2] dark:border-slate-700"
+              name={post.author.name}
+              size="lg"
             />
           </button>
           <div className="min-w-0 flex-1">
@@ -518,42 +583,50 @@ export const PostCard: React.FC<PostCardProps> = ({
         </div>
       </div>
 
-      {/* Post Type, Status & Category Metadata Row */}
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+      {/* Post Type, Status & Category Metadata Row (Editorial Inline Discipline) */}
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px]">
         {post.type !== 'announcement' && (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-[#13223F] border border-[#DBEAFE] dark:border-[#1E3A5F] text-[11.5px] font-medium text-[#2563EB] dark:text-[#489FFF]">
-            {post.type === 'question' && <HelpCircle className="w-3 h-3" />}
-            {post.type === 'poll' && <BarChart2 className="w-3 h-3" />}
+          <span className="inline-flex items-center gap-1 font-semibold text-[#2563EB] dark:text-[#489FFF]">
+            {post.type === 'question' && <HelpCircle className="w-3.5 h-3.5 shrink-0" />}
+            {post.type === 'poll' && <BarChart2 className="w-3.5 h-3.5 shrink-0" />}
             <span>{POST_TYPE_LABELS[post.type] || post.type}</span>
           </span>
         )}
         {post.type === 'question' && (
-          <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-              post.acceptedCommentId
-                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            {post.acceptedCommentId ? (
-              <>
-                <CheckCircle2 className="w-3 h-3" /> Solved
-              </>
-            ) : topLevelComments.length === 0 ? (
-              'Needs Answer'
-            ) : (
-              `${topLevelComments.length} ${topLevelComments.length === 1 ? 'Answer' : 'Answers'}`
-            )}
-          </span>
+          <>
+            <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                post.acceptedCommentId
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              {post.acceptedCommentId ? (
+                <>
+                  <CheckCircle2 className="w-3 h-3" /> Solved
+                </>
+              ) : topLevelComments.length === 0 ? (
+                'Needs Answer'
+              ) : (
+                `${topLevelComments.length} ${topLevelComments.length === 1 ? 'Answer' : 'Answers'}`
+              )}
+            </span>
+          </>
         )}
         {post.category && (
-          <button
-            type="button"
-            onClick={() => onSelectTagOrCategory(post.category, 'category')}
-            className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-slate-800 text-[11.5px] font-medium text-slate-600 dark:text-slate-300 hover:bg-[#E2E8F0] dark:hover:bg-slate-700 transition-colors"
-          >
-            {post.category}
-          </button>
+          <>
+            {post.type !== 'announcement' && (
+              <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+            )}
+            <button
+              type="button"
+              onClick={() => onSelectTagOrCategory(post.category, 'category')}
+              className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F1F5F9] dark:bg-slate-800/90 text-[11.5px] font-medium text-slate-700 dark:text-slate-300 hover:bg-[#EBF3FF] hover:text-[#1D4ED8] dark:hover:bg-slate-700 dark:hover:text-[#489FFF] transition-colors"
+            >
+              {post.category}
+            </button>
+          </>
         )}
       </div>
 
@@ -573,7 +646,7 @@ export const PostCard: React.FC<PostCardProps> = ({
               <button
                 type="button"
                 onClick={() => setExpandedText((v) => !v)}
-                className="mt-1 text-xs font-semibold text-[#489FFF] hover:underline"
+                className="mt-1 text-xs font-semibold text-[#2563EB] dark:text-[#489FFF] hover:underline"
               >
                 {expandedText ? 'Show less' : 'Read more'}
               </button>
@@ -613,19 +686,19 @@ export const PostCard: React.FC<PostCardProps> = ({
               : 'grid-cols-2 sm:grid-cols-3'
           }`}
         >
-          {post.media.map((img) => (
+          {post.media.map((img, idx) => (
             <button
               key={img.id}
               type="button"
-              onClick={() => setLightboxImage(img.url)}
-              className="relative overflow-hidden rounded-lg border border-[#E5EAF2] dark:border-slate-800 bg-slate-100 dark:bg-slate-900 aspect-video text-left"
+              onClick={() => setLightboxIndex(idx)}
+              aria-label={`Preview ${img.name || 'image'}`}
+              className="relative overflow-hidden rounded-xl border border-[#E5EAF2] dark:border-slate-800 bg-slate-100 dark:bg-slate-900 aspect-video text-left group"
             >
-              <img
+              <ResilientMediaImage
                 src={img.url}
                 alt={img.name}
-                referrerPolicy="no-referrer"
                 loading="lazy"
-                className="w-full h-full object-cover hover:scale-[1.02] transition-transform"
+                className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform"
               />
             </button>
           ))}
@@ -822,7 +895,7 @@ export const PostCard: React.FC<PostCardProps> = ({
               key={`kw-${kw}`}
               type="button"
               onClick={() => onSelectTagOrCategory(kw, 'tag')}
-              className="px-2.5 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-slate-800 text-[11.5px] font-medium text-slate-700 dark:text-slate-300 hover:bg-[#E2E8F0] dark:hover:bg-slate-700 transition-colors"
+              className="px-2 py-0.5 rounded-md bg-[#F1F5F9] dark:bg-slate-800 text-[11.5px] font-medium text-slate-700 dark:text-slate-300 hover:bg-[#E2E8F0] dark:hover:bg-slate-700 transition-colors"
             >
               {kw}
             </button>
@@ -832,7 +905,7 @@ export const PostCard: React.FC<PostCardProps> = ({
               key={`tag-${tag}`}
               type="button"
               onClick={() => onSelectTagOrCategory(tag, 'tag')}
-              className="px-2.5 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-[#13223F] text-[11.5px] font-medium text-[#2563EB] dark:text-[#489FFF] hover:bg-[#DBEAFE] dark:hover:bg-slate-800 transition-colors"
+              className="px-2 py-0.5 rounded-md bg-[#EFF6FF] dark:bg-[#13223F] text-[11.5px] font-medium text-[#2563EB] dark:text-[#489FFF] hover:bg-[#DBEAFE] dark:hover:bg-slate-800 transition-colors"
             >
               #{tag}
             </button>
@@ -842,7 +915,7 @@ export const PostCard: React.FC<PostCardProps> = ({
 
       {/* Reaction Summary & Engagement Counts */}
       <div className="mt-3.5 pb-2.5 border-b border-[#E5EAF2] dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           {activeReactionSummary.length > 0 ? (
             <div className="flex items-center gap-1.5">
               <div className="flex items-center -space-x-1">
@@ -852,12 +925,12 @@ export const PostCard: React.FC<PostCardProps> = ({
                     type === 'like'
                       ? 'bg-[#2563EB]'
                       : type === 'love'
-                      ? 'bg-[#EF4444]'
+                      ? 'bg-red-600'
                       : type === 'helpful'
-                      ? 'bg-[#F59E0B]'
+                      ? 'bg-amber-500'
                       : type === 'celebrate'
-                      ? 'bg-emerald-500'
-                      : 'bg-indigo-500';
+                      ? 'bg-emerald-600'
+                      : 'bg-[#081440] dark:bg-[#489FFF]';
                   return (
                     <span
                       key={type}
@@ -878,35 +951,57 @@ export const PostCard: React.FC<PostCardProps> = ({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setCommentsOpen((v) => !v)}
-          className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-[#081440] dark:hover:text-white tabular-nums"
-        >
-          <MessageSquare className="w-3.5 h-3.5" />
-          <span>
-            {post.commentsCount} {post.commentsCount === 1 ? 'comment' : 'comments'}
-          </span>
-        </button>
-      </div>
-
-      {/* 4-Button Action Bar: Like, Helpful, Comment, Save */}
-      <div className="pt-2 grid grid-cols-4 gap-1">
-        {/* 5-Reaction Selector */}
-        <div ref={reactRef} className="relative flex justify-center">
+        <div className="flex items-center gap-3 shrink-0 tabular-nums">
+          {typeof post.viewsCount === 'number' && post.viewsCount > 0 && (
+            <span className="hidden sm:inline-flex items-center gap-1 text-[11.5px] text-slate-400 dark:text-slate-500">
+              <Eye className="w-3.5 h-3.5" />
+              {post.viewsCount.toLocaleString()}
+            </span>
+          )}
           <button
             type="button"
-            onClick={() => onReact(post.id, myReaction || 'like')}
-            onMouseEnter={() => setShowReactionPicker(true)}
-            className={`w-full inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl text-[12.5px] font-semibold transition-colors whitespace-nowrap ${
-              myReaction && myReaction !== 'helpful'
-                ? REACTION_META[myReaction].activeBg
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-            }`}
+            onClick={() => setCommentsOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-[#081440] dark:hover:text-white"
           >
-            <CurrentReactionIcon className="w-4 h-4" />
-            <span>{myReaction && myReaction !== 'helpful' ? REACTION_META[myReaction].label : 'Like'}</span>
+            <MessageSquare className="w-3.5 h-3.5" />
+            <span>
+              {post.commentsCount} {post.commentsCount === 1 ? 'comment' : 'comments'}
+            </span>
           </button>
+        </div>
+      </div>
+
+      {/* 5-Button Action Bar: Like (+ picker), Helpful, Comment, Share, Save */}
+      <div className="pt-2 grid grid-cols-5 gap-0.5 sm:gap-1">
+        {/* 5-Reaction Selector */}
+        <div ref={reactRef} className="relative flex items-center">
+          <div className="w-full flex items-center">
+            <button
+              type="button"
+              aria-pressed={Boolean(myReaction && myReaction !== 'helpful')}
+              onClick={() => onReact(post.id, myReaction || 'like')}
+              onMouseEnter={() => setShowReactionPicker(true)}
+              className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-1 sm:px-2 py-2 rounded-l-xl text-[11px] sm:text-[12.5px] font-semibold transition-colors whitespace-nowrap ${
+                myReaction && myReaction !== 'helpful'
+                  ? REACTION_META[myReaction].activeBg
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              <CurrentReactionIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span className="truncate">
+                {myReaction && myReaction !== 'helpful' ? REACTION_META[myReaction].label : 'Like'}
+              </span>
+            </button>
+            <button
+              type="button"
+              aria-label="Choose reaction"
+              aria-expanded={showReactionPicker}
+              onClick={() => setShowReactionPicker((v) => !v)}
+              className="px-1 py-2 rounded-r-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            >
+              <ChevronUp className="w-3 h-3" />
+            </button>
+          </div>
 
           {showReactionPicker && (
             <div
@@ -943,43 +1038,98 @@ export const PostCard: React.FC<PostCardProps> = ({
         {/* One-Tap Helpful Toggle */}
         <button
           type="button"
+          aria-pressed={myReaction === 'helpful'}
           onClick={() => onReact(post.id, 'helpful')}
-          className={`w-full inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl text-[12.5px] font-semibold transition-colors whitespace-nowrap ${
+          className={`w-full inline-flex items-center justify-center gap-1 px-1 sm:px-2 py-2 rounded-xl text-[11px] sm:text-[12.5px] font-semibold transition-colors whitespace-nowrap ${
             myReaction === 'helpful'
               ? REACTION_META.helpful.activeBg
               : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
           }`}
         >
-          <Lightbulb className={`w-4 h-4 ${myReaction === 'helpful' ? 'text-amber-500' : ''}`} />
-          <span>Helpful</span>
+          <Lightbulb className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${myReaction === 'helpful' ? 'text-amber-500' : ''}`} />
+          <span className="truncate">Helpful</span>
         </button>
 
         {/* Comment Drawer Toggle */}
         <button
           type="button"
+          aria-expanded={commentsOpen}
           onClick={() => setCommentsOpen((v) => !v)}
-          className={`w-full inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl text-[12.5px] font-semibold transition-colors whitespace-nowrap ${
+          className={`w-full inline-flex items-center justify-center gap-1 px-1 sm:px-2 py-2 rounded-xl text-[11px] sm:text-[12.5px] font-semibold transition-colors whitespace-nowrap ${
             commentsOpen
               ? 'text-[#081440] dark:text-[#489FFF] bg-[#EFF6FF]/60 dark:bg-[#489FFF]/10'
               : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
           }`}
         >
-          <MessageSquare className="w-4 h-4" />
-          <span>Comment</span>
+          <MessageSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span className="truncate">Comment</span>
         </button>
+
+        {/* Share Menu */}
+        <div ref={shareRef} className="relative flex justify-center">
+          <button
+            type="button"
+            aria-expanded={showShareMenu}
+            onClick={() => setShowShareMenu((v) => !v)}
+            className="w-full inline-flex items-center justify-center gap-1 px-1 sm:px-2 py-2 rounded-xl text-[11px] sm:text-[12.5px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+          >
+            {copiedLink ? (
+              <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0" />
+            ) : (
+              <Share2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            )}
+            <span className="truncate">{copiedLink ? 'Copied' : 'Share'}</span>
+          </button>
+
+          {showShareMenu && !isPreview && (
+            <div className="absolute bottom-full right-0 mb-1.5 w-52 bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-700 rounded-xl shadow-lg py-1 z-20 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  onShareWithConnection(post);
+                  setShowShareMenu(false);
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                <Send className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" />
+                <span>Send to Connection</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleCopyWithFeedback();
+                  setShowShareMenu(false);
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                <Link2 className="w-3.5 h-3.5" />
+                <span>Copy Post Link</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleNativeShare()}
+                className="w-full flex items-center gap-2 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Share Externally</span>
+              </button>
+            </div>
+          )}
+        </div>
 
         {/* Save Toggle */}
         <button
           type="button"
+          aria-pressed={isBookmarked}
           onClick={() => onToggleBookmark(post.id)}
-          className={`w-full inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl text-[12.5px] font-semibold transition-colors whitespace-nowrap ${
+          className={`w-full inline-flex items-center justify-center gap-1 px-1 sm:px-2 py-2 rounded-xl text-[11px] sm:text-[12.5px] font-semibold transition-colors whitespace-nowrap ${
             isBookmarked
               ? 'text-[#2563EB] dark:text-[#489FFF] bg-[#EFF6FF] dark:bg-[#489FFF]/12'
               : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
           }`}
         >
-          <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
-          <span>{isBookmarked ? 'Saved' : 'Save'}</span>
+          <Bookmark className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${isBookmarked ? 'fill-current' : ''}`} />
+          <span className="truncate">{isBookmarked ? 'Saved' : 'Save'}</span>
         </button>
       </div>
 
@@ -1010,13 +1160,13 @@ export const PostCard: React.FC<PostCardProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenProfile(comment.author)}
-                          className="shrink-0 mt-0.5"
+                          aria-label={`View profile of ${comment.author.name}`}
+                          className="shrink-0 mt-0.5 rounded-full"
                         >
-                          <img
+                          <MemberAvatar
                             src={comment.author.avatar}
-                            alt={comment.author.name}
-                            referrerPolicy="no-referrer"
-                            className={`${isNested ? 'w-6 h-6' : 'w-7 h-7'} rounded-full object-cover`}
+                            name={comment.author.name}
+                            size={isNested ? 'xs' : 'sm'}
                           />
                         </button>
                         <div className="flex-1 min-w-0">
@@ -1189,33 +1339,54 @@ export const PostCard: React.FC<PostCardProps> = ({
 
                       {/* Inline Reply Input under this comment or nested reply */}
                       {replyingTo?.commentId === comment.id && (
-                        <form
-                          onSubmit={(e) => handleReplySubmit(e, comment.id)}
-                          className={`${shouldIndentChildren ? 'pl-7 sm:pl-9' : 'pl-3'} flex gap-2`}
-                        >
-                          <input
-                            type="text"
-                            autoFocus
-                            value={replyInput}
-                            onChange={(e) => setReplyInput(e.target.value)}
-                            placeholder={`Reply to ${replyingTo.authorName}...`}
-                            className="flex-1 px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
-                          />
-                          <button
-                            type="submit"
-                            disabled={!replyInput.trim()}
-                            className="px-3 py-1.5 rounded-lg bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-xs font-semibold disabled:opacity-45"
+                        <div className="relative">
+                          <form
+                            onSubmit={(e) => handleReplySubmit(e, comment.id)}
+                            className={`${shouldIndentChildren ? 'pl-7 sm:pl-9' : 'pl-3'} flex gap-2`}
                           >
-                            Reply
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setReplyingTo(null)}
-                            className="p-1.5 text-slate-400 hover:text-slate-600"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </form>
+                            <input
+                              type="text"
+                              autoFocus
+                              value={replyInput}
+                              onChange={(e) => setReplyInput(e.target.value)}
+                              placeholder={`Reply to ${replyingTo.authorName}... (type @ to mention)`}
+                              className="flex-1 px-3 py-2 text-xs rounded-lg bg-white dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
+                            />
+                            <button
+                              type="submit"
+                              disabled={!replyInput.trim()}
+                              className="px-3 py-2 rounded-lg bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-xs font-semibold disabled:opacity-45"
+                            >
+                              Reply
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Cancel reply"
+                              onClick={() => setReplyingTo(null)}
+                              className="p-2 text-slate-400 hover:text-slate-600"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </form>
+                          {replyMentionMatches.length > 0 && (
+                            <div className="ml-7 sm:ml-9 mt-1 w-64 max-w-full bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-700 rounded-xl shadow-lg overflow-hidden z-20">
+                              {replyMentionMatches.map((m) => (
+                                <button
+                                  key={m.id}
+                                  type="button"
+                                  onClick={() => setReplyInput((prev) => applyMentionToken(prev, m.username))}
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 text-xs"
+                                >
+                                  <MemberAvatar src={m.avatar} name={m.name} size="xs" />
+                                  <div className="min-w-0">
+                                    <div className="font-semibold text-slate-900 dark:text-white truncate">{m.name}</div>
+                                    <div className="text-[11px] text-slate-500 truncate">@{m.username}</div>
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       )}
 
                       {/* Child Nested Replies */}
@@ -1234,7 +1405,7 @@ export const PostCard: React.FC<PostCardProps> = ({
                                   [comment.id]: !isRepliesExpanded,
                                 }))
                               }
-                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#489FFF] hover:underline"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] dark:text-[#489FFF] hover:underline"
                             >
                               {isRepliesExpanded ? (
                                 <>
@@ -1271,49 +1442,114 @@ export const PostCard: React.FC<PostCardProps> = ({
             </div>
           )}
 
-          {/* Compact Inline Add Comment Bar */}
-          <form onSubmit={handleCommentSubmit} className="flex gap-2 pt-1">
-            <input
-              type="text"
-              value={commentInput}
-              onChange={(e) => setCommentInput(e.target.value)}
-              placeholder={
-                post.type === 'question'
-                  ? 'Write an answer or share advice... (use @username to mention)'
-                  : 'Write a comment... (use @username to mention)'
-              }
-              className="flex-1 px-3 py-1.5 text-xs rounded-full bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
-            />
-            <button
-              type="submit"
-              disabled={!commentInput.trim()}
-              className="px-3.5 py-1.5 rounded-full bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-xs font-semibold disabled:opacity-45"
-            >
-              {post.type === 'question' ? 'Answer' : 'Post'}
-            </button>
-          </form>
+          {/* Compact Inline Add Comment Bar with Live @mention Autocomplete */}
+          <div className="relative pt-1">
+            {commentMentionMatches.length > 0 && (
+              <div className="absolute bottom-full left-0 mb-1.5 w-72 max-w-full bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-700 rounded-xl shadow-xl overflow-hidden z-20">
+                <div className="px-3 py-1.5 border-b border-[#E5EAF2] dark:border-slate-800 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Mention Member
+                </div>
+                {commentMentionMatches.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setCommentInput((prev) => applyMentionToken(prev, m.username))}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 text-xs"
+                  >
+                    <MemberAvatar src={m.avatar} name={m.name} size="xs" />
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-slate-900 dark:text-white truncate">{m.name}</div>
+                      <div className="text-[11px] text-slate-500 truncate">@{m.username} · {m.headline}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+            <form onSubmit={handleCommentSubmit} className="flex gap-2">
+              <input
+                type="text"
+                value={commentInput}
+                onChange={(e) => setCommentInput(e.target.value)}
+                placeholder={
+                  post.type === 'question'
+                    ? 'Write an answer or share advice... (use @username to mention)'
+                    : 'Write a comment... (use @username to mention)'
+                }
+                className="flex-1 min-w-0 px-3.5 py-2 text-xs rounded-full bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
+              />
+              <button
+                type="submit"
+                disabled={!commentInput.trim()}
+                className="px-4 py-2 rounded-full bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-xs font-semibold disabled:opacity-45 shrink-0"
+              >
+                {post.type === 'question' ? 'Answer' : 'Post'}
+              </button>
+            </form>
+          </div>
         </div>
       )}
 
-      {/* Lightbox Modal */}
-      {lightboxImage && (
+      {/* Multi-Image Keyboard-Accessible Lightbox Modal */}
+      {lightboxIndex !== null && post.media[lightboxIndex] && (
         <div
-          onClick={() => setLightboxImage(null)}
-          className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Image preview"
+          onClick={() => setLightboxIndex(null)}
+          className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-[2px] flex flex-col items-center justify-center p-4"
         >
-          <button
-            type="button"
-            onClick={() => setLightboxImage(null)}
-            className="absolute top-4 right-4 p-2 rounded-full bg-white/10 text-white hover:bg-white/20"
+          <div className="absolute top-4 inset-x-4 flex items-center justify-between gap-3 pointer-events-none">
+            <div className="px-3 py-1.5 rounded-full bg-white/10 text-white text-xs font-medium tabular-nums pointer-events-auto">
+              {lightboxIndex + 1} / {post.media.length}
+              {post.media[lightboxIndex].name ? ` · ${post.media[lightboxIndex].name}` : ''}
+            </div>
+            <button
+              type="button"
+              onClick={() => setLightboxIndex(null)}
+              aria-label="Close image preview"
+              className="p-2 rounded-full bg-white/10 text-white hover:bg-white/20 pointer-events-auto transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex items-center justify-center max-w-full max-h-[84vh]"
           >
-            <X className="w-5 h-5" />
-          </button>
-          <img
-            src={lightboxImage}
-            alt="Full preview"
-            referrerPolicy="no-referrer"
-            className="max-w-full max-h-[88vh] rounded-xl object-contain"
-          />
+            {post.media.length > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setLightboxIndex((prev) =>
+                    prev === null ? null : (prev - 1 + post.media.length) % post.media.length
+                  )
+                }
+                aria-label="Previous image"
+                className="mr-2 sm:mr-4 p-2.5 rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors shrink-0"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            )}
+            <ResilientMediaImage
+              src={post.media[lightboxIndex].url}
+              alt={post.media[lightboxIndex].name || 'Full preview'}
+              loading="eager"
+              className="max-w-[82vw] max-h-[82vh] rounded-xl object-contain shadow-2xl"
+            />
+            {post.media.length > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setLightboxIndex((prev) => (prev === null ? null : (prev + 1) % post.media.length))
+                }
+                aria-label="Next image"
+                className="ml-2 sm:ml-4 p-2.5 rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors shrink-0"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            )}
+          </div>
         </div>
       )}
     </article>

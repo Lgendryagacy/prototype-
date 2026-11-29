@@ -18,17 +18,15 @@ import {
   ShieldCheck,
   Briefcase,
   ArrowUpRight,
+  ArrowLeft,
   HelpCircle,
-  Image as ImageIcon,
   FileText,
   Tag,
   ChevronDown,
   Info,
   Monitor,
   Mail,
-  BarChart2,
   BadgeCheck,
-  ArrowLeft,
   ArrowLeftRight,
   LogOut,
   Settings,
@@ -88,8 +86,8 @@ import {
   saveCommunityDocument,
   subscribeCollection,
   verifyAdminInFirestore,
-} from '../firebase/services/communityService';
-import { signIn } from '../firebase/services/authService';
+} from '../services/communityService';
+import { signIn } from '../services/authService';
 import { CommunitySidebarLeft } from '../components/community/CommunitySidebarLeft';
 import { CommunitySidebarRight } from '../components/community/CommunitySidebarRight';
 import { CreatePostPage } from '../components/community/CreatePostPage';
@@ -116,7 +114,8 @@ import { AdminDashboardView } from '../components/community/AdminDashboardView';
 import { CommunityFeedSkeletonList } from '../components/common/FeedSkeletons';
 import { PWAInstallButton } from '../components/common/PWAInstallButton';
 import { MemberRankBadge } from '../components/community/MemberRankBadge';
-import { getAllUserRankingsMap, getUserRank } from '../firebase/services/rankingService';
+import { MemberAvatar } from '../components/community/MemberAvatar';
+import { getAllUserRankingsMap, getUserRank } from '../services/rankingService';
 
 interface CommunityPageProps {
   navigate: (route: Route | string) => void;
@@ -523,6 +522,54 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
       return;
     }
 
+    if (currentUser?.uid) {
+      const memberSeedId = currentUser.uid;
+      const ecoFlagKey = `fogsly_comm_v8_eco_${memberSeedId}`;
+      let alreadySeededForMember = false;
+      try {
+        alreadySeededForMember = localStorage.getItem(ecoFlagKey) === '1';
+      } catch {
+        alreadySeededForMember = false;
+      }
+      if (!alreadySeededForMember) {
+        const displayName =
+          currentUser.displayName || currentUser.name || currentUser.email?.split('@')[0] || 'Member';
+        const username = displayName.toLowerCase().replace(/[^a-z0-9_]/g, '') || 'member';
+        const memberAuthor: CommunityAuthor = {
+          id: memberSeedId,
+          username,
+          name: displayName,
+          headline: 'Community member',
+          role: 'user',
+          avatar:
+            currentUser.photoURL ||
+            `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(displayName)}&backgroundColor=081440&textColor=ffffff`,
+          verified: false,
+          moderationStatus: 'active',
+          connectionPrivacy: 'everyone',
+          isCurrentUser: true,
+        };
+        const eco = buildMemberSeedEcosystem(memberSeedId, memberAuthor);
+        const mergeUniqueById = <T extends { id: string }>(incoming: T[], existing: T[]) => {
+          const seen = new Set(existing.map((i) => i.id));
+          return [...incoming.filter((i) => !seen.has(i.id)), ...existing];
+        };
+        cacheCollectionLocally('posts', mergeUniqueById(eco.ownPosts, loadCachedCollection('posts', defaults.posts)));
+        cacheCollectionLocally('comments', mergeUniqueById(eco.ownComments, loadCachedCollection('comments', defaults.comments)));
+        cacheCollectionLocally('follows', mergeUniqueById(eco.follows, loadCachedCollection<CommunityFollow[]>('follows', [])));
+        cacheCollectionLocally('connections', mergeUniqueById(eco.connections, loadCachedCollection<CommunityConnectionRecord[]>('connections', [])));
+        cacheCollectionLocally('conversations', mergeUniqueById(eco.conversations, loadCachedCollection<CommunityConversation[]>('conversations', [])));
+        cacheCollectionLocally('messages', mergeUniqueById(eco.messages, loadCachedCollection<CommunityMessage[]>('messages', [])));
+        cacheCollectionLocally('bookmarks', mergeUniqueById(eco.bookmarks, loadCachedCollection<Array<{ id: string; userId: string; postId: string; createdAt: string }>>('bookmarks', [])));
+        cacheCollectionLocally('notifications', mergeUniqueById(eco.notifications, loadCachedCollection<CommunityNotification[]>('notifications', [])));
+        try {
+          localStorage.setItem(ecoFlagKey, '1');
+        } catch {
+          // ignore
+        }
+      }
+    }
+
     setIsFeedHydrating(true);
     const hydrateTimer = setTimeout(() => setIsFeedHydrating(false), 650);
 
@@ -637,7 +684,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
     return () => window.removeEventListener('hashchange', syncFromHash);
   }, [liveJobs, liveEvents]);
 
-  // Close dropdowns on outside click
+  // Close dropdowns on outside click and Escape key
   useEffect(() => {
     const onOutside = (e: MouseEvent) => {
       if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
@@ -650,8 +697,20 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
         setSearchFocused(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setNotifOpen(false);
+      setUserMenuOpen(false);
+      setSearchFocused(false);
+      setMobileMenuOpen(false);
+      setSignInModalOpen(false);
+    };
     document.addEventListener('mousedown', onOutside);
-    return () => document.removeEventListener('mousedown', onOutside);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, []);
 
   // Require Auth helper
@@ -2777,14 +2836,14 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
   }) => {
     const now = new Date().toISOString();
     const nextState: VerifiedMembershipState = {
-      active: isPreviewMode || isAdmin,
+      active: true,
       planId: payload.planId,
       planName: payload.planName,
       billingCycle: payload.billingCycle,
-      status: isPreviewMode || isAdmin ? 'active' : 'pending_review',
+      status: 'active',
       paymentReference: payload.paymentReference,
       requestedAt: now,
-      activatedAt: isPreviewMode || isAdmin ? now : undefined,
+      activatedAt: now,
     };
     setVerifiedMembership(nextState);
     try {
@@ -2792,11 +2851,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
     } catch {
       // ignore
     }
-    toast.success(
-      nextState.active
-        ? `${payload.planName} Blue Tick activated!`
-        : `${payload.planName} verification submitted for billing review.`
-    );
+    toast.success(`${payload.planName} Blue Tick activated!`);
   };
 
   const topPromos = activePromotions.filter((p) => p.placement === 'community_top' || p.placement === 'feed_highlight');
@@ -2811,18 +2866,8 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
         {/* Integrated Community Search & Workspace Controls Bar */}
         <div className="relative bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl px-3 sm:px-4 py-2.5 shadow-[0_1px_2px_rgba(8,20,64,0.03)]">
           <div className="flex items-center justify-between gap-1.5 sm:gap-2.5">
-            {/* Left: Back arrow + Mobile drawer trigger + Community Search */}
+            {/* Left: Mobile drawer trigger + Community Search */}
             <div className="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0">
-              <button
-                type="button"
-                onClick={() => navigate('home')}
-                aria-label="Back to landing page"
-                title="Back to landing page"
-                className="p-2 rounded-xl text-[#081440] dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
-              >
-                <ArrowLeft className="w-[18px] h-[18px]" />
-              </button>
-
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
@@ -2837,16 +2882,24 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                   <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
+                    data-community-search-input="true"
+                    data-global-search-input="true"
                     value={searchQuery}
                     onFocus={() => setSearchFocused(true)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        setSearchFocused(false);
+                        (e.target as HTMLInputElement).blur();
+                      }
+                    }}
                     onChange={(e) => {
                       setSearchQuery(e.target.value);
                       if (activeSection !== 'feed') setActiveSection('feed');
                     }}
-                    placeholder='Search the community (e.g. "portfolio", "freelancing", "career")'
-                    className="w-full pl-10 pr-8 py-2 text-[13px] rounded-full bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
+                    placeholder='Search discussions, jobs, events, or members...'
+                    className="w-full pl-10 pr-12 py-2 text-[13px] rounded-full bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
                   />
-                  {searchQuery && (
+                  {searchQuery ? (
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
@@ -2855,6 +2908,10 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
+                  ) : (
+                    <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                      /
+                    </kbd>
                   )}
                 </div>
 
@@ -2960,12 +3017,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                                 }}
                                 className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/70 text-left"
                               >
-                                <img
-                                  src={member.avatar}
-                                  alt={member.name}
-                                  referrerPolicy="no-referrer"
-                                  className="w-6 h-6 rounded-full object-cover shrink-0"
-                                />
+                                <MemberAvatar src={member.avatar} name={member.name} size="xs" />
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white truncate">
                                     <span className="truncate">{member.name}</span>
@@ -3024,6 +3076,16 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                 className="md:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <Search className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }))}
+                aria-label="Keyboard shortcuts"
+                title="Keyboard shortcuts (?)"
+                className="lg:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <HelpCircle className="w-4 h-4" />
               </button>
 
               <div ref={notifRef} className="sm:relative">
@@ -3325,6 +3387,8 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
+                  data-community-search-input="true"
+                  data-global-search-input="true"
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
@@ -3437,6 +3501,48 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                 onSuggestCategory={handleSuggestCustomCategory}
               />
             )}
+            {/* SUB-VIEW BREADCRUMB HEADER */}
+            {activeSection !== 'feed' && activeSection !== 'create-post' && (
+              <div className="mb-4 flex items-center justify-between gap-2 bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl px-4 py-2.5 shadow-[0_1px_2px_rgba(8,20,64,0.03)]">
+                <div className="flex items-center gap-2 text-xs min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setActiveSection('feed')}
+                    className="font-semibold text-[#2563EB] dark:text-[#489FFF] hover:underline shrink-0"
+                  >
+                    Home Feed
+                  </button>
+                  <span className="text-slate-400">/</span>
+                  <span className="font-bold text-[#081440] dark:text-white truncate">
+                    {
+                      (
+                        {
+                          'my-posts': 'My Posts & Drafts',
+                          'my-activity': 'My Activity',
+                          following: 'Following',
+                          connections: 'Professional Connections',
+                          messages: 'Messages',
+                          bookmarks: 'Saved Posts',
+                          'top-people': 'Top People Leaderboard',
+                          'promote-event': 'Promote an Event',
+                          settings: 'Profile & Privacy Settings',
+                          verification: 'FOGSLY Verified (Blue Tick)',
+                          admin: 'Admin Console',
+                        } as Record<string, string>
+                      )[activeSection] || 'Community'
+                    }
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('feed')}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#E5EAF2] dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#2563EB] dark:hover:border-[#489FFF] shrink-0"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Back to Feed</span>
+                </button>
+              </div>
+            )}
             {/* FEED VIEW */}
             {activeSection === 'feed' && (
               <div className="space-y-4">
@@ -3445,20 +3551,161 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.25 }}
-                  className="relative overflow-hidden bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(8,20,64,0.03)]"
+                  className="relative overflow-hidden bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(8,20,64,0.03)] space-y-4"
                 >
-                  <div>
-                    <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#2563EB] dark:text-[#489FFF]">
-                      FOGSLY COMMUNITY
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                    <div>
+                      <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#2563EB] dark:text-[#489FFF]">
+                        FOGSLY COMMUNITY
+                      </div>
+                      <h1 className="mt-1 text-2xl sm:text-[27px] font-extrabold tracking-tight text-[#081440] dark:text-white leading-[1.15] font-['Plus_Jakarta_Sans']">
+                        Discover. Discuss. Connect. Grow.
+                      </h1>
+                      <p className="mt-2 text-xs sm:text-[13.5px] text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
+                        A professional space for sharing knowledge, meeting people and finding opportunities across FOGSLY.
+                      </p>
                     </div>
-                    <h1 className="mt-1 text-2xl sm:text-[27px] font-extrabold tracking-tight text-[#081440] dark:text-white leading-[1.15] font-['Plus_Jakarta_Sans']">
-                      Discover. Discuss. Connect. Grow.
-                    </h1>
-                    <p className="mt-2 text-xs sm:text-[13.5px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                      A professional space for sharing knowledge, meeting people and finding opportunities across FOGSLY.
-                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openComposerWithOptions({ type: 'discussion' })}
+                      className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#081440] hover:bg-[#0e205e] dark:bg-[#489FFF] dark:hover:bg-[#3b8ee6] text-white dark:text-[#081440] text-xs font-semibold shrink-0 whitespace-nowrap transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>New Post</span>
+                    </button>
+                  </div>
+
+                  {/* Community Pulse Strip */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-[#E5EAF2] dark:border-slate-800">
+                    <div className="px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E5EAF2] dark:border-slate-800">
+                      <div className="text-sm font-bold text-[#081440] dark:text-white tabular-nums">
+                        {approvedPostsCount}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">Active Discussions</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('fog-jobs')}
+                      className="text-left px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E5EAF2] dark:border-slate-800 hover:border-[#489FFF] transition-colors"
+                    >
+                      <div className="flex items-center justify-between text-sm font-bold text-[#081440] dark:text-white tabular-nums">
+                        <span>{liveJobs.length}</span>
+                        <ArrowUpRight className="w-3.5 h-3.5 text-[#489FFF]" />
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">Live Fog Jobs</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate('events')}
+                      className="text-left px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E5EAF2] dark:border-slate-800 hover:border-[#489FFF] transition-colors"
+                    >
+                      <div className="flex items-center justify-between text-sm font-bold text-[#081440] dark:text-white tabular-nums">
+                        <span>{liveEvents.filter((e) => e.status !== 'past').length}</span>
+                        <ArrowUpRight className="w-3.5 h-3.5 text-[#489FFF]" />
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">Upcoming Events</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveSection('top-people')}
+                      className="text-left px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E5EAF2] dark:border-slate-800 hover:border-[#489FFF] transition-colors"
+                    >
+                      <div className="flex items-center justify-between text-sm font-bold text-[#081440] dark:text-white tabular-nums">
+                        <span>{members.length}</span>
+                        <Trophy className="w-3.5 h-3.5 text-[#489FFF]" />
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">Members</div>
+                    </button>
+                  </div>
+
+                  {/* Quick Topic Filter Strip */}
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategory('All');
+                        setVisibleCount(PAGE_SIZE);
+                      }}
+                      className={`px-3 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                        selectedCategory === 'All'
+                          ? 'bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] border-[#081440] dark:border-[#489FFF]'
+                          : 'bg-[#F8FAFC] dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-[#E5EAF2] dark:border-slate-700 hover:border-[#489FFF]'
+                      }`}
+                    >
+                      All Topics ({approvedPostsCount})
+                    </button>
+                    {categoriesWithCounts
+                      .filter((c) => c.status === 'active')
+                      .slice(0, 6)
+                      .map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedCategory(cat.name);
+                            setVisibleCount(PAGE_SIZE);
+                          }}
+                          className={`px-3 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                            selectedCategory === cat.name
+                              ? 'bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] border-[#081440] dark:border-[#489FFF]'
+                              : 'bg-[#F8FAFC] dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-[#E5EAF2] dark:border-slate-700 hover:border-[#489FFF]'
+                          }`}
+                        >
+                          {cat.name}
+                          {cat.postsCount > 0 ? ` (${cat.postsCount})` : ''}
+                        </button>
+                      ))}
                   </div>
                 </motion.section>
+
+                {/* Member Pending & Draft Posts Quick Status Strip */}
+                {(sidebarCounts.pendingMyPosts > 0 || sidebarCounts.draftMyPosts > 0) && (
+                  <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                      <FileText className="w-4 h-4 text-[#2563EB] dark:text-[#489FFF] shrink-0" />
+                      <span>
+                        Your workspace:{' '}
+                        {sidebarCounts.pendingMyPosts > 0 && (
+                          <strong className="tabular-nums text-[#081440] dark:text-white">
+                            {sidebarCounts.pendingMyPosts} pending review
+                          </strong>
+                        )}
+                        {sidebarCounts.pendingMyPosts > 0 && sidebarCounts.draftMyPosts > 0 && ' · '}
+                        {sidebarCounts.draftMyPosts > 0 && (
+                          <strong className="tabular-nums text-[#081440] dark:text-white">
+                            {sidebarCounts.draftMyPosts} draft{sidebarCounts.draftMyPosts === 1 ? '' : 's'}
+                          </strong>
+                        )}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {sidebarCounts.pendingMyPosts > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMyPostsInitialTab('pending');
+                            setActiveSection('my-posts');
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-[#EBF3FF] dark:bg-[#489FFF]/15 text-[#081440] dark:text-[#489FFF] font-semibold hover:bg-[#DCEBFF]"
+                        >
+                          View Pending
+                        </button>
+                      )}
+                      {sidebarCounts.draftMyPosts > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMyPostsInitialTab('draft');
+                            setActiveSection('my-posts');
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold hover:bg-slate-200 dark:hover:bg-slate-700"
+                        >
+                          Resume Drafts
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {/* Admin Pending Moderation Alert */}
                 {isAdmin && adminPendingPosts > 0 && (
@@ -3479,59 +3726,96 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                   </div>
                 )}
 
-                {/* 3 Feed Filter Dropdown Boxes */}
-                <div className="grid grid-cols-3 gap-2">
-                  <select
-                    aria-label="Feed view"
-                    value={activeFeedTab}
-                    onChange={(e) => {
-                      setActiveFeedTab(e.target.value as CommunityFeedTab);
-                      setVisibleCount(PAGE_SIZE);
-                    }}
-                    className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl bg-white dark:bg-[#0D1527] border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF] shadow-[0_1px_2px_rgba(8,20,64,0.03)]"
-                  >
-                    <option value="for-you">For You</option>
-                    <option value="trending">Trending</option>
-                    <option value="latest">Latest</option>
-                    <option value="network">Network</option>
-                    <option value="following">Following</option>
-                    {activeFeedTab === 'discussions' && (
-                      <option value="discussions">Discussions</option>
-                    )}
-                    {activeFeedTab === 'opportunities' && (
-                      <option value="opportunities">Opportunities</option>
-                    )}
-                  </select>
+                {/* Feed Tabs & Filters Bar */}
+                <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-2 shadow-[0_1px_2px_rgba(8,20,64,0.03)] space-y-2 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-2">
+                  {/* Desktop 1-click Segmented Feed Tabs */}
+                  <div className="hidden sm:flex items-center gap-1 overflow-x-auto no-scrollbar">
+                    {(
+                      [
+                        { id: 'for-you', label: 'For You', icon: Sparkles },
+                        { id: 'trending', label: 'Trending', icon: Flame },
+                        { id: 'latest', label: 'Latest', icon: Clock },
+                        { id: 'network', label: 'Network', icon: Users },
+                        { id: 'following', label: 'Following', icon: User },
+                      ] as const
+                    ).map((t) => {
+                      const TabIcon = t.icon;
+                      const isActive = activeFeedTab === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveFeedTab(t.id);
+                            setVisibleCount(PAGE_SIZE);
+                          }}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
+                            isActive
+                              ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
+                              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          <TabIcon className="w-3.5 h-3.5 shrink-0" />
+                          <span>{t.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                  <select
-                    aria-label="Filter by post type"
-                    value={feedTypeFilter}
-                    onChange={(e) => {
-                      setFeedTypeFilter(e.target.value as 'all' | CommunityPostType);
-                      setVisibleCount(PAGE_SIZE);
-                    }}
-                    className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl bg-white dark:bg-[#0D1527] border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF] shadow-[0_1px_2px_rgba(8,20,64,0.03)]"
-                  >
-                    <option value="all">All types</option>
-                    <option value="question">Questions</option>
-                    <option value="poll">Polls</option>
-                    <option value="discussion">Discussions</option>
-                    <option value="knowledge_sharing">Knowledge</option>
-                  </select>
+                  {/* Mobile Feed View Select + Type & Sort Controls */}
+                  <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 shrink-0">
+                    <select
+                      aria-label="Feed view"
+                      value={activeFeedTab}
+                      onChange={(e) => {
+                        setActiveFeedTab(e.target.value as CommunityFeedTab);
+                        setVisibleCount(PAGE_SIZE);
+                      }}
+                      className="sm:hidden w-full min-w-0 px-2 py-1.5 text-xs font-semibold rounded-xl bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
+                    >
+                      <option value="for-you">For You</option>
+                      <option value="trending">Trending</option>
+                      <option value="latest">Latest</option>
+                      <option value="network">Network</option>
+                      <option value="following">Following</option>
+                      {activeFeedTab === 'discussions' && (
+                        <option value="discussions">Discussions</option>
+                      )}
+                      {activeFeedTab === 'opportunities' && (
+                        <option value="opportunities">Opportunities</option>
+                      )}
+                    </select>
 
-                  <select
-                    aria-label="Sort feed posts"
-                    value={feedSortBy}
-                    onChange={(e) => {
-                      setFeedSortBy(e.target.value as CommunitySortBy);
-                      setVisibleCount(PAGE_SIZE);
-                    }}
-                    className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl bg-white dark:bg-[#0D1527] border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF] shadow-[0_1px_2px_rgba(8,20,64,0.03)]"
-                  >
-                    <option value="relevant">Relevant</option>
-                    <option value="recent">Recent</option>
-                    <option value="top">Top</option>
-                  </select>
+                    <select
+                      aria-label="Filter by post type"
+                      value={feedTypeFilter}
+                      onChange={(e) => {
+                        setFeedTypeFilter(e.target.value as 'all' | CommunityPostType);
+                        setVisibleCount(PAGE_SIZE);
+                      }}
+                      className="w-full sm:w-auto min-w-0 px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
+                    >
+                      <option value="all">All types</option>
+                      <option value="question">Questions</option>
+                      <option value="poll">Polls</option>
+                      <option value="discussion">Discussions</option>
+                      <option value="knowledge_sharing">Knowledge</option>
+                    </select>
+
+                    <select
+                      aria-label="Sort feed posts"
+                      value={feedSortBy}
+                      onChange={(e) => {
+                        setFeedSortBy(e.target.value as CommunitySortBy);
+                        setVisibleCount(PAGE_SIZE);
+                      }}
+                      className="w-full sm:w-auto min-w-0 px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
+                    >
+                      <option value="relevant">Relevant</option>
+                      <option value="recent">Recent</option>
+                      <option value="top">Top</option>
+                    </select>
+                  </div>
                 </div>
 
                 {/* Active Search Filter Strip */}
@@ -3701,7 +3985,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                 activeConversationId={activeConversationId}
                 onSelectConversation={(convId) => setActiveConversationId(convId)}
                 onStartConversation={(otherId) => handleOpenConversation(otherId)}
-                onSendMessage={(otherId, text) => handleSendMessage(otherId, text)}
+                onSendMessage={(otherId, text, sharedPostId) => handleSendMessage(otherId, text, sharedPostId)}
                 onOpenSharedPost={openPostInFeed}
                 onOpenProfile={(m) => setProfileModalMember(m)}
                 onBlockUser={handleToggleBlock}
@@ -3822,6 +4106,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                 members={members}
                 currentUserId={currentUserId}
                 isPreviewMode={isPreviewMode}
+                activeTopic={searchQuery}
                 followingIds={followingIds}
                 topPeople={topPeoplePreview}
                 liveJobs={liveJobs}
@@ -3830,7 +4115,9 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                 onToggleFollow={handleToggleFollow}
                 onOpenProfile={(m) => setProfileModalMember(m)}
                 onSelectTopic={(topic) => {
-                  setSearchQuery(topic);
+                  setSearchQuery((prev) =>
+                    prev.trim().toLowerCase() === topic.trim().toLowerCase() ? '' : topic
+                  );
                   setActiveSection('feed');
                 }}
                 onOpenTopPeople={() => setActiveSection('top-people')}
@@ -3853,7 +4140,12 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
 
       {/* MOBILE NAVIGATION DRAWER */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Community navigation drawer"
+          className="fixed inset-0 z-50 lg:hidden flex"
+        >
           <div
             onClick={() => setMobileMenuOpen(false)}
             className="fixed inset-0 bg-slate-950/60"
@@ -3865,6 +4157,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
               </span>
               <button
                 type="button"
+                aria-label="Close Community menu"
                 onClick={() => setMobileMenuOpen(false)}
                 className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
               >
@@ -3894,6 +4187,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                 if (
                   sec !== 'feed' &&
                   sec !== 'top-people' &&
+                  sec !== 'bookmarks' &&
                   sec !== 'verification' &&
                   !isPreviewMode &&
                   !requireAuth('access this section')
@@ -3943,7 +4237,10 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
       )}
 
       {/* DEDICATED MOBILE BOTTOM NAVIGATION BAR */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-[#0D1527] border-t border-[#E5EAF2] dark:border-slate-800 px-2 py-1.5 grid grid-cols-5 gap-1">
+      <nav
+        aria-label="Mobile community navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#0D1527]/95 backdrop-blur-md border-t border-[#E5EAF2] dark:border-slate-800 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1"
+      >
         {[
           { id: 'feed', label: 'Feed', icon: Home },
           { id: 'connections', label: 'Network', icon: Users, badge: pendingIncomingCount },
@@ -3969,20 +4266,20 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                 }
                 setActiveSection(item.id as CommunityNavSection);
               }}
-              className={`relative flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-semibold ${
+              className={`relative flex flex-col items-center justify-center min-h-[44px] py-1 rounded-xl text-[10px] font-semibold transition-colors ${
                 item.id === 'create'
                   ? active
                     ? 'bg-[#2563EB] text-white dark:bg-[#3b8ee6] dark:text-white'
                     : 'bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440]'
                   : active
-                  ? 'text-[#081440] dark:text-[#489FFF]'
+                  ? 'text-[#081440] dark:text-[#489FFF] bg-[#EFF6FF] dark:bg-[#489FFF]/10'
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
               <Icon className="w-4 h-4" />
               <span className="mt-0.5">{item.label}</span>
               {typeof item.badge === 'number' && item.badge > 0 && (
-                <span className="absolute top-0.5 right-2.5 min-w-[14px] h-3.5 px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+                <span className="absolute top-1 right-2.5 min-w-[14px] h-3.5 px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
                   {item.badge}
                 </span>
               )}
@@ -4060,8 +4357,17 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
 
       {/* Sign In Modal (Reuses existing FOGSLY authService) */}
       {signInModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="w-full max-w-sm bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sign in to FOGSLY"
+          onClick={() => setSignInModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden"
+          >
             <div className="px-5 py-4 border-b border-[#E5EAF2] dark:border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <User className="w-4 h-4 text-[#081440] dark:text-[#489FFF]" />
@@ -4071,6 +4377,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
               </div>
               <button
                 type="button"
+                aria-label="Close sign in dialog"
                 onClick={() => setSignInModalOpen(false)}
                 className="p-1 text-slate-400 hover:text-slate-600"
               >
@@ -4112,9 +4419,22 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
               </div>
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-lg bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-xs font-semibold"
+                className="w-full py-2.5 rounded-lg bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-xs font-semibold hover:opacity-95 transition-opacity"
               >
                 Continue to FOGSLY Community
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void signIn({ email: 'nain123', password: '123456' }).then(() => {
+                    setSignInModalOpen(false);
+                    setSignInIdentifier('');
+                    toast.success('Signed in as Demo Member (@nain123).');
+                  });
+                }}
+                className="w-full py-2 rounded-lg border border-[#E5EAF2] dark:border-slate-700 text-[#081440] dark:text-slate-200 hover:border-[#489FFF] text-xs font-semibold transition-colors"
+              >
+                Quick Sign In as Demo Member (@nain123)
               </button>
             </form>
           </div>

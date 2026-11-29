@@ -31,10 +31,10 @@ export const DEFAULT_COMMUNITY_CATEGORIES: CommunityCategory[] = [
 
 export const REACTION_META: Record<ReactionType, { label: string; colorClass: string; activeBg: string }> = {
   like: { label: 'Like', colorClass: 'text-[#081440] dark:text-[#489FFF]', activeBg: 'bg-[#489FFF]/12 text-[#081440] dark:text-[#489FFF]' },
-  love: { label: 'Love', colorClass: 'text-rose-600 dark:text-rose-400', activeBg: 'bg-rose-500/10 text-rose-600 dark:text-rose-400' },
+  love: { label: 'Love', colorClass: 'text-red-600 dark:text-red-400', activeBg: 'bg-red-500/10 text-red-600 dark:text-red-400' },
   celebrate: { label: 'Celebrate', colorClass: 'text-emerald-600 dark:text-emerald-400', activeBg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' },
   helpful: { label: 'Helpful', colorClass: 'text-amber-600 dark:text-amber-400', activeBg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400' },
-  interesting: { label: 'Interesting', colorClass: 'text-indigo-600 dark:text-indigo-400', activeBg: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400' },
+  interesting: { label: 'Interesting', colorClass: 'text-[#2563EB] dark:text-[#489FFF]', activeBg: 'bg-[#489FFF]/12 text-[#2563EB] dark:text-[#489FFF]' },
 };
 
 export const REPORT_REASON_LABELS: Record<ReportReason, string> = {

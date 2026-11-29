@@ -5,7 +5,7 @@ import Footer from '../Footer';
 import { OfflineIndicator } from '../common/OfflineIndicator';
 import { KeyboardShortcutsModal } from '../common/KeyboardShortcutsModal';
 import { type Theme, type Route } from '../../types';
-import { type User as FirebaseUser } from '../../firebase/types/user';
+import { type User as AppUser } from '../../types/user';
 
 interface FogslyShellProps {
   currentTheme: Theme;
@@ -13,7 +13,7 @@ interface FogslyShellProps {
   navigate: (route: Route | string, params?: 'login' | 'signup' | Record<string, any>) => void;
   isLoggedIn: boolean;
   onLogout: () => void;
-  currentUser: FirebaseUser | null;
+  currentUser: AppUser | null;
   currentRoute: Route;
   showFooter?: boolean;
   children: React.ReactNode;
@@ -74,13 +74,19 @@ export const FogslyShell: React.FC<FogslyShellProps> = ({
       }
 
       if (e.key === '/' && !shortcutsOpen) {
-        const searchInput = document.querySelector<HTMLInputElement>(
-          '[data-global-search-input="true"]'
-        );
-        if (searchInput && searchInput.offsetParent !== null) {
+        const candidates = [
+          ...Array.from(
+            document.querySelectorAll<HTMLInputElement>('[data-community-search-input="true"]')
+          ),
+          ...Array.from(
+            document.querySelectorAll<HTMLInputElement>('[data-global-search-input="true"]')
+          ),
+        ];
+        const visibleSearch = candidates.find((el) => el.offsetParent !== null);
+        if (visibleSearch) {
           e.preventDefault();
           clearGoChord();
-          searchInput.focus();
+          visibleSearch.focus();
         }
         return;
       }

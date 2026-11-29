@@ -130,7 +130,7 @@ export const MemberRankBadge: React.FC<MemberRankBadgeProps> = ({
     <span
       title={`#${effectiveRank} · ${meta.title} (${tierLabel})`}
       aria-label={`FOGSLY Member #${effectiveRank} ${meta.title}`}
-      className={`inline-flex items-center justify-center rounded-full font-extrabold tabular-nums tracking-tight leading-none shrink-0 shadow-[0_1px_2px_rgba(8,20,64,0.12)] select-none transition-transform duration-150 hover:scale-105 ${
+      className={`inline-flex items-center justify-center rounded-full font-medium tabular-nums tracking-normal leading-none shrink-0 shadow-[0_1px_2px_rgba(8,20,64,0.12)] select-none transition-transform duration-150 hover:scale-105 ${
         size === 'xs' ? 'px-1.5 py-[2.5px] text-[10px]' : 'px-2 py-[3px] text-[10.5px]'
       } ${meta.pillClass} ${className}`}
     >
@@ -160,20 +160,20 @@ export const MemberNftBannerCard: React.FC<{ rank?: number | null; seedId?: stri
       className={`relative inline-flex items-center gap-3 rounded-2xl px-3.5 py-2.5 shadow-sm overflow-hidden ${meta.bannerBg}`}
     >
       <div
-        className={`w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-sm tabular-nums shrink-0 ${meta.circleBg}`}
+        className={`w-11 h-11 rounded-full flex items-center justify-center font-medium text-xs tabular-nums shrink-0 ${meta.circleBg}`}
       >
         #{effectiveRank}
       </div>
       <div className="pr-14 sm:pr-16">
-        <div className={`text-xs sm:text-sm font-extrabold tracking-wide leading-tight ${meta.bannerText}`}>
+        <div className={`text-xs sm:text-sm font-semibold tracking-wide leading-tight ${meta.bannerText}`}>
           {meta.title}
         </div>
-        <div className={`text-[10px] opacity-80 font-medium ${meta.bannerText}`}>
+        <div className={`text-[10px] opacity-80 font-normal ${meta.bannerText}`}>
           Verified FOGSLY Member Number
         </div>
       </div>
       <span
-        className={`absolute top-0 right-0 rounded-bl-xl px-2.5 py-0.5 text-[10px] font-bold shadow-xs ${meta.tagBg}`}
+        className={`absolute top-0 right-0 rounded-bl-xl px-2.5 py-0.5 text-[10px] font-medium shadow-xs ${meta.tagBg}`}
       >
         {tierLabel}
       </span>

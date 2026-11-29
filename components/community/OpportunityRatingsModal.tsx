@@ -12,8 +12,9 @@ import {
   OpportunityRating,
   ResolvedOpportunityPreview,
 } from './types';
-import { checkOpportunityRatingEligibility } from '../../firebase/services/communityService';
+import { checkOpportunityRatingEligibility } from '../../services/communityService';
 import { formatRelativeTime } from './communityData';
+import { MemberAvatar } from './MemberAvatar';
 
 interface OpportunityRatingsModalProps {
   isOpen: boolean;
@@ -76,6 +77,18 @@ export const OpportunityRatingsModal: React.FC<OpportunityRatingsModalProps> = (
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, oppKey, existingId]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !opportunity) return null;
 
   const eligibility = checkOpportunityRatingEligibility(
@@ -111,12 +124,21 @@ export const OpportunityRatingsModal: React.FC<OpportunityRatingsModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto">
-      <div className="w-full max-w-xl bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Ratings and reviews for ${opportunity.title}`}
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-4 overflow-y-auto"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-xl bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+      >
         {/* Header */}
         <div className="px-5 py-4 border-b border-[#E5EAF2] dark:border-slate-800 flex items-start justify-between gap-3">
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#489FFF]">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#2563EB] dark:text-[#489FFF]">
               Opportunity Ratings & Reviews
             </div>
             <h3 className="text-base font-bold text-[#081440] dark:text-white mt-0.5">
@@ -129,6 +151,7 @@ export const OpportunityRatingsModal: React.FC<OpportunityRatingsModalProps> = (
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close ratings dialog"
             className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-4 h-4" />
@@ -227,7 +250,7 @@ export const OpportunityRatingsModal: React.FC<OpportunityRatingsModalProps> = (
                         setReviewText(existingMyRating.reviewText || '');
                         setIsEditing(true);
                       }}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#489FFF] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-[#489FFF] hover:underline"
                     >
                       <Edit3 className="w-3.5 h-3.5" /> Edit
                     </button>
@@ -325,11 +348,10 @@ export const OpportunityRatingsModal: React.FC<OpportunityRatingsModalProps> = (
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <img
+                      <MemberAvatar
                         src={r.reviewerAvatar}
-                        alt={r.reviewerName}
-                        referrerPolicy="no-referrer"
-                        className="w-7 h-7 rounded-full object-cover"
+                        name={r.reviewerName}
+                        size="sm"
                       />
                       <div>
                         <div className="flex flex-wrap items-center gap-1.5 text-xs">

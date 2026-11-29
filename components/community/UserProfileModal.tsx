@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   X,
   BadgeCheck,
@@ -19,6 +19,7 @@ import {
 } from './types';
 import { formatRelativeTime } from './communityData';
 import { MemberNftBannerCard, MemberRankBadge } from './MemberRankBadge';
+import { MemberAvatar } from './MemberAvatar';
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -75,6 +76,18 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     return { followers, following, connectionsCount, memberPosts, memberComments };
   }, [member, follows, connections, posts, comments]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !member) return null;
 
   const isMe = currentUserId === member.id;
@@ -94,8 +107,17 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const isPendingConn = connectionRecord?.status === 'pending';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto">
-      <div className="w-full max-w-xl bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${member.name} community profile`}
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-3 sm:p-4 overflow-y-auto"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-xl bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+      >
         {/* Header */}
         <div className="px-5 py-4 border-b border-[#E5EAF2] dark:border-slate-800 flex items-center justify-between">
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -104,6 +126,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close profile dialog"
             className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-4 h-4" />
@@ -114,18 +137,17 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           {/* Identity Block */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div className="flex items-start gap-3.5 min-w-0">
-              <img
+              <MemberAvatar
                 src={member.avatar}
-                alt={member.name}
-                referrerPolicy="no-referrer"
-                className="w-16 h-16 rounded-full object-cover border border-[#E5EAF2] dark:border-slate-700 shrink-0"
+                name={member.name}
+                size="xl"
               />
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <h2 className="text-base font-bold text-[#081440] dark:text-white truncate">
                     {member.name}
                   </h2>
-                  {member.verified && <BadgeCheck className="w-4 h-4 text-[#489FFF] shrink-0" />}
+                  {member.verified && <BadgeCheck className="w-4 h-4 text-[#2563EB] dark:text-[#489FFF] shrink-0" />}
                   <MemberRankBadge
                     rank={member.rank}
                     seedId={member.id || member.username}
@@ -215,7 +237,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           )}
 
           {/* Metrics Row */}
-          <div className="grid grid-cols-5 gap-2 py-3 border-y border-[#E5EAF2] dark:border-slate-800 text-center tabular-nums">
+          <div className="grid grid-cols-3 sm:grid-cols-5 gap-3 py-3 border-y border-[#E5EAF2] dark:border-slate-800 text-center tabular-nums">
             <div>
               <div className="text-sm font-bold text-[#081440] dark:text-white">{stats.memberPosts.length}</div>
               <div className="text-[11px] text-slate-500">Posts</div>

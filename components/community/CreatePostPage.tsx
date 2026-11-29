@@ -41,9 +41,11 @@ import {
 } from './types';
 import { JobItem } from '../jobs/jobsData';
 import { EventItem } from '../events/eventsData';
-import { uploadCommunityImage } from '../../firebase/services/communityService';
+import { uploadCommunityImage } from '../../services/communityService';
 import { PostCard } from './PostCard';
 import { MemberRankBadge } from './MemberRankBadge';
+import { MemberAvatar } from './MemberAvatar';
+import { ResilientMediaImage } from './ResilientMediaImage';
 
 interface UploadItemState {
   tempId: string;
@@ -480,6 +482,7 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
 
   const [media, setMedia] = useState<CommunityMediaItem[]>(editingPost?.media || []);
   const [uploadsInFlight, setUploadsInFlight] = useState<UploadItemState[]>([]);
+  const [mobilePane, setMobilePane] = useState<'edit' | 'preview'>('edit');
 
   const [attachments, setAttachments] = useState<CommunityOpportunityAttachment[]>(
     editingPost?.attachments || initialAttachments || []
@@ -1024,10 +1027,22 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (!showExitConfirm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setShowExitConfirm(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showExitConfirm]);
+
   return (
-    <div className="space-y-4">
-      {/* Standalone Back to Feed Button */}
-      <div>
+    <div className="space-y-4 pb-6 lg:pb-0">
+      {/* Top Bar: Standalone Back to Feed Button + Mobile Compose/Preview Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <button
           type="button"
           onClick={handleBackClick}
@@ -1036,12 +1051,42 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Feed</span>
         </button>
+
+        <div className="lg:hidden inline-flex items-center rounded-xl bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 p-1 shadow-[0_1px_2px_rgba(8,20,64,0.03)]">
+          <button
+            type="button"
+            onClick={() => setMobilePane('edit')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              mobilePane === 'edit'
+                ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
+                : 'text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            Compose Form
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobilePane('preview')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              mobilePane === 'preview'
+                ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
+                : 'text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            <Eye className="w-3.5 h-3.5" />
+            Live Preview
+          </button>
+        </div>
       </div>
 
       {/* Main 2-Column Studio Grid (Builder + 100% Authentic Live PostCard Preview) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* LEFT: Dynamic Post Builder */}
-        <div className="lg:col-span-7 bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-6 shadow-[0_1px_2px_rgba(8,20,64,0.03)]">
+        <div
+          className={`${
+            mobilePane === 'preview' ? 'hidden lg:block' : ''
+          } lg:col-span-7 bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-6 shadow-[0_1px_2px_rgba(8,20,64,0.03)]`}
+        >
           {formError && (
             <div className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-medium text-rose-700 dark:text-rose-300">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -1437,8 +1482,9 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
                           #{t}
                           <button
                             type="button"
+                            aria-label={`Remove tag ${t}`}
                             onClick={() => setTags(tags.filter((x) => x !== t))}
-                            className="hover:text-rose-500"
+                            className="p-0.5 rounded hover:text-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#489FFF]"
                           >
                             <X className="w-3 h-3" />
                           </button>
@@ -1471,13 +1517,22 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
 
                 {/* Main Content Editor */}
                 <div>
-                  <div className="flex items-center justify-between mb-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                       {activeMeta.bodyLabel} <span className="text-rose-500">*</span>
                     </label>
-                    <span className="text-[11px] text-slate-400 tabular-nums">
-                      {content.length} / 10,000
-                    </span>
+                    <div className="flex items-center gap-2.5 text-[11px] tabular-nums">
+                      {content.trim().length >= 15 ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
+                          <CheckCircle2 className="w-3 h-3" /> Ready
+                        </span>
+                      ) : (
+                        <span className="text-slate-500 dark:text-slate-400">
+                          {Math.max(0, 15 - content.trim().length)} more chars recommended
+                        </span>
+                      )}
+                      <span className="text-slate-400">{content.length} / 10,000</span>
+                    </div>
                   </div>
                   <textarea
                     rows={6}
@@ -1563,8 +1618,9 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
                               {kw}
                               <button
                                 type="button"
+                                aria-label={`Remove keyword ${kw}`}
                                 onClick={() => setKeywords(keywords.filter((k) => k !== kw))}
-                                className="hover:text-rose-500"
+                                className="p-0.5 rounded hover:text-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#489FFF]"
                               >
                                 <X className="w-3 h-3" />
                               </button>
@@ -1611,8 +1667,9 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
                               #{t}
                               <button
                                 type="button"
+                                aria-label={`Remove tag ${t}`}
                                 onClick={() => setTags(tags.filter((x) => x !== t))}
-                                className="hover:text-rose-500"
+                                className="p-0.5 rounded hover:text-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#489FFF]"
                               >
                                 <X className="w-3 h-3" />
                               </button>
@@ -1645,11 +1702,10 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
                             onClick={() => addMention(m)}
                             className="w-full flex items-center gap-2.5 px-3.5 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
                           >
-                            <img
+                            <MemberAvatar
                               src={m.avatar}
-                              alt={m.name}
-                              referrerPolicy="no-referrer"
-                              className="w-6 h-6 rounded-full object-cover"
+                              name={m.name}
+                              size="xs"
                             />
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white truncate">
@@ -1674,8 +1730,9 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
                             @{m.username}
                             <button
                               type="button"
+                              aria-label={`Remove mention @${m.username}`}
                               onClick={() => setMentions(mentions.filter((x) => x.userId !== m.userId))}
-                              className="hover:text-rose-500"
+                              className="p-0.5 rounded hover:text-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#489FFF]"
                             >
                               <X className="w-3 h-3" />
                             </button>
@@ -1811,10 +1868,9 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
                             key={m.id}
                             className="relative group rounded-xl overflow-hidden border border-[#E5EAF2] dark:border-slate-700 aspect-video bg-slate-100 dark:bg-slate-900"
                           >
-                            <img
+                            <ResilientMediaImage
                               src={m.url}
                               alt={m.name}
-                              referrerPolicy="no-referrer"
                               className="w-full h-full object-cover"
                             />
                             <button
@@ -2083,7 +2139,11 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
         </div>
 
         {/* RIGHT: 100% Authentic Live Feed PostCard Preview + Format Checklist */}
-        <aside className="lg:col-span-5 space-y-4 lg:sticky lg:top-[82px]">
+        <aside
+          className={`${
+            mobilePane === 'edit' ? 'hidden lg:block' : ''
+          } lg:col-span-5 space-y-4 lg:sticky lg:top-[82px]`}
+        >
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1">
               <div className="flex items-center gap-2 text-xs font-bold text-[#081440] dark:text-white">

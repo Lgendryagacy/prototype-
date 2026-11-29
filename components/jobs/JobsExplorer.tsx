@@ -38,7 +38,7 @@ import { INITIAL_JOBS, JobItem } from './jobsData';
 import { toast } from 'react-hot-toast';
 import { Route } from '../../types';
 import { JobBoardSkeletonList } from '../common/FeedSkeletons';
-import { fetchLiveFogJobs } from '../../firebase/services/communityService';
+import { fetchLiveFogJobs } from '../../services/communityService';
 
 interface JobsExplorerProps {
   navigate: (route: Route | string) => void;

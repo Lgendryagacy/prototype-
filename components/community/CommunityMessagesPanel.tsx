@@ -10,6 +10,9 @@ import {
   Check,
   Users,
   ArrowLeft,
+  FileText,
+  X,
+  BadgeCheck,
 } from 'lucide-react';
 import {
   CommunityAuthor,
@@ -18,8 +21,9 @@ import {
   CommunityPost,
 } from './types';
 import { formatRelativeTime } from './communityData';
-import { getConversationId } from '../../firebase/services/communityService';
+import { getConversationId } from '../../services/communityService';
 import { MemberRankBadge } from './MemberRankBadge';
+import { MemberAvatar } from './MemberAvatar';
 
 interface CommunityMessagesPanelProps {
   currentUserId: string;
@@ -31,7 +35,7 @@ interface CommunityMessagesPanelProps {
   activeConversationId: string | null;
   onSelectConversation: (conversationId: string) => void;
   onStartConversation: (otherUserId: string) => void;
-  onSendMessage: (otherUserId: string, text: string) => void;
+  onSendMessage: (otherUserId: string, text: string, sharedPostId?: string) => void;
   onOpenSharedPost: (postId: string) => void;
   onOpenProfile: (member: CommunityAuthor) => void;
   onBlockUser: (userId: string) => void;
@@ -57,9 +61,14 @@ export const CommunityMessagesPanel: React.FC<CommunityMessagesPanelProps> = ({
   onGoToConnections,
 }) => {
   const [search, setSearch] = useState('');
+  const [listFilter, setListFilter] = useState<'all' | 'unread'>('all');
   const [draft, setDraft] = useState('');
   const [mobileShowThread, setMobileShowThread] = useState(Boolean(activeConversationId));
+  const [postPickerOpen, setPostPickerOpen] = useState(false);
+  const [postPickerQuery, setPostPickerQuery] = useState('');
+  const [attachedPostId, setAttachedPostId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const pickerRef = useRef<HTMLDivElement>(null);
 
   const connectionById = useMemo(() => {
     const map = new Map<string, CommunityAuthor>();
@@ -67,10 +76,24 @@ export const CommunityMessagesPanel: React.FC<CommunityMessagesPanelProps> = ({
     return map;
   }, [acceptedConnections]);
 
+  const totalUnreadThreads = useMemo(() => {
+    return acceptedConnections.filter((conn) => {
+      const convId = getConversationId(currentUserId, conn.id);
+      const conv = conversations.find((c) => c.id === convId);
+      return (conv?.unreadByUserId?.[currentUserId] || 0) > 0;
+    }).length;
+  }, [acceptedConnections, conversations, currentUserId]);
+
   const visibleConnections = useMemo(() => {
     const q = search.trim().toLowerCase();
     return acceptedConnections
       .filter((c) => !blockedUserIds.has(c.id))
+      .filter((c) => {
+        if (listFilter !== 'unread') return true;
+        const convId = getConversationId(currentUserId, c.id);
+        const conv = conversations.find((conv) => conv.id === convId);
+        return (conv?.unreadByUserId?.[currentUserId] || 0) > 0;
+      })
       .filter(
         (c) =>
           !q ||
@@ -85,7 +108,7 @@ export const CommunityMessagesPanel: React.FC<CommunityMessagesPanelProps> = ({
         const timeB = convB ? new Date(convB.lastMessageAt).getTime() : 0;
         return timeB - timeA;
       });
-  }, [acceptedConnections, blockedUserIds, search, conversations, currentUserId]);
+  }, [acceptedConnections, blockedUserIds, search, listFilter, conversations, currentUserId]);
 
   const activeConv = useMemo(() => {
     if (!activeConversationId) return null;
@@ -117,11 +140,50 @@ export const CommunityMessagesPanel: React.FC<CommunityMessagesPanelProps> = ({
     }
   }, [activeConversationId]);
 
+  useEffect(() => {
+    if (!postPickerOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
+        setPostPickerOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPostPickerOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [postPickerOpen]);
+
+  const approvedPosts = useMemo(() => {
+    const q = postPickerQuery.trim().toLowerCase();
+    return posts
+      .filter((p) => p.status === 'approved')
+      .filter(
+        (p) =>
+          !q ||
+          (p.title || '').toLowerCase().includes(q) ||
+          p.content.toLowerCase().includes(q) ||
+          p.author.name.toLowerCase().includes(q)
+      )
+      .slice(0, 10);
+  }, [posts, postPickerQuery]);
+
+  const attachedPost = useMemo(
+    () => (attachedPostId ? posts.find((p) => p.id === attachedPostId) || null : null),
+    [posts, attachedPostId]
+  );
+
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activePartner || !draft.trim()) return;
-    onSendMessage(activePartner.id, draft.trim());
+    if (!activePartner || (!draft.trim() && !attachedPostId)) return;
+    onSendMessage(activePartner.id, draft.trim(), attachedPostId || undefined);
     setDraft('');
+    setAttachedPostId(null);
+    setPostPickerOpen(false);
   };
 
   if (acceptedConnections.length === 0) {
@@ -147,19 +209,40 @@ export const CommunityMessagesPanel: React.FC<CommunityMessagesPanelProps> = ({
   }
 
   return (
-    <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[540px] max-h-[72vh]">
+    <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12 h-[calc(100dvh-210px)] min-h-[480px] max-h-[680px]">
       {/* Conversation List */}
       <div
-        className={`md:col-span-4 border-b md:border-b-0 md:border-r border-[#E5EAF2] dark:border-slate-800 flex flex-col ${
+        className={`md:col-span-4 border-b md:border-b-0 md:border-r border-[#E5EAF2] dark:border-slate-800 flex flex-col min-h-0 ${
           mobileShowThread ? 'hidden md:flex' : 'flex'
         }`}
       >
         <div className="p-3.5 border-b border-[#E5EAF2] dark:border-slate-800 space-y-2.5">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-[#081440] dark:text-white">Messages</h2>
-            <span className="text-[11px] text-slate-400 tabular-nums">
-              {visibleConnections.length} connections
-            </span>
+            <div className="inline-flex items-center rounded-lg bg-[#F5F7FB] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-800 p-0.5 text-[11px] font-semibold">
+              <button
+                type="button"
+                onClick={() => setListFilter('all')}
+                className={`px-2 py-0.5 rounded-md transition-colors ${
+                  listFilter === 'all'
+                    ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                All ({acceptedConnections.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setListFilter('unread')}
+                className={`px-2 py-0.5 rounded-md transition-colors tabular-nums ${
+                  listFilter === 'unread'
+                    ? 'bg-[#081440] text-white dark:bg-[#489FFF] dark:text-[#081440]'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                Unread ({totalUnreadThreads})
+              </button>
+            </div>
           </div>
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -168,68 +251,104 @@ export const CommunityMessagesPanel: React.FC<CommunityMessagesPanelProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search connections..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white"
+              className="w-full pl-8 pr-8 py-1.5 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
             />
+            {search && (
+              <button
+                type="button"
+                aria-label="Clear connection search"
+                onClick={() => setSearch('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         </div>
 
         <div className="flex-1 overflow-y-auto divide-y divide-[#E5EAF2] dark:divide-slate-800/70">
-          {visibleConnections.map((conn) => {
-            const convId = getConversationId(currentUserId, conn.id);
-            const conv = conversations.find((c) => c.id === convId);
-            const unread = conv?.unreadByUserId?.[currentUserId] || 0;
-            const isSelected = activeConversationId === convId;
+          {visibleConnections.length === 0 ? (
+            <div className="p-6 text-center text-xs text-slate-500 space-y-2">
+              <p>
+                {search.trim()
+                  ? `No connections match "${search.trim()}".`
+                  : listFilter === 'unread'
+                  ? 'All caught up — no unread messages.'
+                  : 'No active connections visible.'}
+              </p>
+              {(search.trim() || listFilter === 'unread') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch('');
+                    setListFilter('all');
+                  }}
+                  className="font-semibold text-[#2563EB] dark:text-[#489FFF] hover:underline"
+                >
+                  Show all connections
+                </button>
+              )}
+            </div>
+          ) : (
+            visibleConnections.map((conn) => {
+              const convId = getConversationId(currentUserId, conn.id);
+              const conv = conversations.find((c) => c.id === convId);
+              const unread = conv?.unreadByUserId?.[currentUserId] || 0;
+              const isSelected = activeConversationId === convId;
 
-            return (
-              <button
-                key={conn.id}
-                type="button"
-                onClick={() => {
-                  if (conv) {
-                    onSelectConversation(conv.id);
-                  } else {
-                    onStartConversation(conn.id);
-                  }
-                  setMobileShowThread(true);
-                }}
-                className={`w-full flex items-start gap-2.5 p-3 text-left transition-colors ${
-                  isSelected
-                    ? 'bg-[#489FFF]/10'
-                    : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
-                }`}
-              >
-                <img
-                  src={conn.avatar}
-                  alt={conn.name}
-                  referrerPolicy="no-referrer"
-                  className="w-9 h-9 rounded-full object-cover shrink-0 border border-[#E5EAF2] dark:border-slate-700"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white truncate">
-                      <span className="truncate">{conn.name}</span>
-                      <MemberRankBadge rank={conn.rank} seedId={conn.id || conn.username} size="xs" />
-                    </span>
-                    {conv && (
-                      <span className="text-[10px] text-slate-400 tabular-nums shrink-0">
-                        {formatRelativeTime(conv.lastMessageAt)}
+              return (
+                <button
+                  key={conn.id}
+                  type="button"
+                  onClick={() => {
+                    if (conv) {
+                      onSelectConversation(conv.id);
+                    } else {
+                      onStartConversation(conn.id);
+                    }
+                    setMobileShowThread(true);
+                  }}
+                  className={`w-full flex items-start gap-2.5 p-3 text-left transition-colors ${
+                    isSelected
+                      ? 'bg-[#489FFF]/10'
+                      : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                  }`}
+                >
+                  <MemberAvatar
+                    src={conn.avatar}
+                    name={conn.name}
+                    size="md"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-900 dark:text-white truncate">
+                        <span className="truncate">{conn.name}</span>
+                        {conn.verified && (
+                          <BadgeCheck className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF] shrink-0" />
+                        )}
+                        <MemberRankBadge rank={conn.rank} seedId={conn.id || conn.username} size="xs" />
                       </span>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between gap-2 mt-0.5">
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                      {conv?.lastMessageText || 'Start a 1-to-1 conversation'}
-                    </span>
-                    {unread > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-[#489FFF] text-white text-[10px] font-bold tabular-nums shrink-0">
-                        {unread}
+                      {conv && (
+                        <span className="text-[10px] text-slate-400 tabular-nums shrink-0">
+                          {formatRelativeTime(conv.lastMessageAt)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 mt-0.5">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {conv?.lastMessageText || 'Start a 1-to-1 conversation'}
                       </span>
-                    )}
+                      {unread > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-[#2563EB] dark:bg-[#489FFF] text-white dark:text-[#081440] text-[10px] font-bold tabular-nums shrink-0">
+                          {unread}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </button>
-            );
-          })}
+                </button>
+              );
+            })
+          )}
         </div>
       </div>
 
@@ -256,8 +375,9 @@ export const CommunityMessagesPanel: React.FC<CommunityMessagesPanelProps> = ({
               <div className="flex items-center gap-2.5 min-w-0">
                 <button
                   type="button"
+                  aria-label="Back to conversations"
                   onClick={() => setMobileShowThread(false)}
-                  className="md:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="md:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <ArrowLeft className="w-4 h-4" />
                 </button>
@@ -266,15 +386,18 @@ export const CommunityMessagesPanel: React.FC<CommunityMessagesPanelProps> = ({
                   onClick={() => onOpenProfile(activePartner)}
                   className="flex items-center gap-2.5 min-w-0 text-left"
                 >
-                  <img
+                  <MemberAvatar
                     src={activePartner.avatar}
-                    alt={activePartner.name}
-                    referrerPolicy="no-referrer"
-                    className="w-8 h-8 rounded-full object-cover shrink-0"
+                    name={activePartner.name}
+                    size="md"
+                    className="w-8 h-8"
                   />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white truncate hover:text-[#489FFF]">
+                    <div className="flex items-center gap-1 text-xs font-bold text-slate-900 dark:text-white truncate hover:text-[#2563EB] dark:hover:text-[#489FFF]">
                       <span className="truncate">{activePartner.name}</span>
+                      {activePartner.verified && (
+                        <BadgeCheck className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF] shrink-0" />
+                      )}
                       <MemberRankBadge
                         rank={activePartner.rank}
                         seedId={activePartner.id || activePartner.username}
@@ -389,26 +512,116 @@ export const CommunityMessagesPanel: React.FC<CommunityMessagesPanelProps> = ({
             </div>
 
             {/* Composer */}
-            <form
-              onSubmit={handleSend}
-              className="p-3 border-t border-[#E5EAF2] dark:border-slate-800 flex items-center gap-2 bg-white dark:bg-[#0D1527]"
-            >
-              <input
-                type="text"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder={`Message ${activePartner.name}...`}
-                className="flex-1 px-3.5 py-2 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-[#489FFF]"
-              />
-              <button
-                type="submit"
-                disabled={!draft.trim()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-xs font-semibold disabled:opacity-45"
-              >
-                <Send className="w-3.5 h-3.5" />
-                Send
-              </button>
-            </form>
+            <div className="relative border-t border-[#E5EAF2] dark:border-slate-800 bg-white dark:bg-[#0D1527]">
+              {/* Attached Post Preview Chip */}
+              {attachedPost && (
+                <div className="px-3 pt-2.5 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#EFF6FF] dark:bg-[#13223F] border border-[#DBEAFE] dark:border-[#1E3A5F] text-xs min-w-0 flex-1">
+                    <FileText className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF] shrink-0" />
+                    <span className="font-semibold text-[#081440] dark:text-white truncate">
+                      {attachedPost.title || attachedPost.content}
+                    </span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
+                      by {attachedPost.author.name}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAttachedPostId(null)}
+                    aria-label="Remove attached post"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {/* Share Community Post Popover */}
+              {postPickerOpen && (
+                <div
+                  ref={pickerRef}
+                  className="absolute bottom-full left-3 right-3 sm:right-auto sm:w-96 mb-2 bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-700 rounded-xl shadow-2xl p-3 space-y-2 z-30"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#081440] dark:text-white">
+                      Share a Community Post
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPostPickerOpen(false)}
+                      aria-label="Close post picker"
+                      className="p-1 text-slate-400 hover:text-slate-600"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={postPickerQuery}
+                    onChange={(e) => setPostPickerQuery(e.target.value)}
+                    placeholder="Filter discussions by title or author..."
+                    className="w-full px-3 py-1.5 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-[#489FFF]"
+                  />
+                  <div className="max-h-48 overflow-y-auto divide-y divide-[#E5EAF2] dark:divide-slate-800">
+                    {approvedPosts.length === 0 ? (
+                      <div className="py-4 text-center text-xs text-slate-500">
+                        No matching posts available.
+                      </div>
+                    ) : (
+                      approvedPosts.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            setAttachedPostId(p.id);
+                            setPostPickerOpen(false);
+                          }}
+                          className="w-full text-left py-2 px-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 rounded-lg transition-colors"
+                        >
+                          <div className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-1">
+                            {p.title || p.content}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {p.author.name} · {p.category}
+                          </div>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <form onSubmit={handleSend} className="p-3 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPostPickerOpen((v) => !v)}
+                  title="Attach a Community post"
+                  aria-label="Attach a Community post"
+                  className={`p-2 rounded-lg border transition-colors shrink-0 ${
+                    attachedPostId || postPickerOpen
+                      ? 'border-[#2563EB] bg-[#EFF6FF] text-[#2563EB] dark:border-[#489FFF] dark:bg-[#489FFF]/15 dark:text-[#489FFF]'
+                      : 'border-[#E5EAF2] dark:border-slate-700 text-slate-500 hover:text-[#081440] dark:text-slate-300 dark:hover:text-white'
+                  }`}
+                >
+                  <FileText className="w-4 h-4" />
+                </button>
+                <input
+                  type="text"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder={`Message ${activePartner.name}...`}
+                  className="flex-1 min-w-0 px-3.5 py-2 text-xs rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-[#489FFF]"
+                />
+                <button
+                  type="submit"
+                  disabled={!draft.trim() && !attachedPostId}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-xs font-semibold disabled:opacity-45 shrink-0"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  Send
+                </button>
+              </form>
+            </div>
           </>
         )}
       </div>

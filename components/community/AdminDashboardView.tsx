@@ -18,6 +18,7 @@ import {
   Lock,
   UserPlus,
   GitMerge,
+  Download,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -48,9 +49,10 @@ import {
   ReportStatus,
   UserModerationStatus,
 } from './types';
-import { computeRealAnalytics } from '../../firebase/services/communityService';
+import { computeRealAnalytics } from '../../services/communityService';
 import { formatRelativeTime, REPORT_REASON_LABELS } from './communityData';
 import { MemberRankBadge } from './MemberRankBadge';
+import { MemberAvatar } from './MemberAvatar';
 
 interface AdminDashboardViewProps {
   isAdmin: boolean;
@@ -210,21 +212,23 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     );
   }
 
-  const filteredPosts = posts.filter((p) => {
-    const matchStatus =
-      postStatusFilter === 'all'
-        ? true
-        : postStatusFilter === 'pending'
-        ? p.status === 'pending' || p.status === 'changes_requested'
-        : p.status === postStatusFilter;
-    const q = postSearch.trim().toLowerCase();
-    const matchQ =
-      !q ||
-      p.title.toLowerCase().includes(q) ||
-      p.content.toLowerCase().includes(q) ||
-      p.author.name.toLowerCase().includes(q);
-    return matchStatus && matchQ;
-  });
+  const filteredPosts = posts
+    .filter((p) => {
+      const matchStatus =
+        postStatusFilter === 'all'
+          ? true
+          : postStatusFilter === 'pending'
+          ? p.status === 'pending' || p.status === 'changes_requested'
+          : p.status === postStatusFilter;
+      const q = postSearch.trim().toLowerCase();
+      const matchQ =
+        !q ||
+        p.title.toLowerCase().includes(q) ||
+        p.content.toLowerCase().includes(q) ||
+        p.author.name.toLowerCase().includes(q);
+      return matchStatus && matchQ;
+    })
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   const filteredMembers = members.filter((m) => {
     const q = userSearch.trim().toLowerCase();
@@ -267,7 +271,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap sm:pb-0">
           {tabs.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -324,9 +328,30 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
           {/* Recent Audit Trail */}
           <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-xl p-5">
-            <h2 className="text-sm font-bold text-[#081440] dark:text-white mb-3">
-              Recent Moderation Audit Trail ({auditLogs.length})
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h2 className="text-sm font-bold text-[#081440] dark:text-white">
+                Recent Moderation Audit Trail ({auditLogs.length})
+              </h2>
+              {auditLogs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const blob = new Blob([JSON.stringify(auditLogs, null, 2)], {
+                      type: 'application/json',
+                    });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `fogsly-community-audit-${new Date().toISOString().slice(0, 10)}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#E5EAF2] dark:border-slate-700 text-xs font-semibold text-[#081440] dark:text-slate-200 hover:border-[#2563EB] dark:hover:border-[#489FFF]"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" /> Export Audit JSON
+                </button>
+              )}
+            </div>
             {auditLogs.length === 0 ? (
               <p className="text-xs text-slate-500">No moderation actions recorded yet.</p>
             ) : (
@@ -337,7 +362,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       <span className="font-semibold text-slate-900 dark:text-white">
                         {log.moderatorName}
                       </span>{' '}
-                      <span className="text-[#489FFF] font-medium">{log.action.replace(/_/g, ' ')}</span>{' '}
+                      <span className="text-[#2563EB] dark:text-[#489FFF] font-medium">{log.action.replace(/_/g, ' ')}</span>{' '}
                       <span className="text-slate-500">
                         ({log.targetType} #{log.targetId.slice(0, 10)})
                       </span>
@@ -610,12 +635,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               return (
                 <div key={m.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <img
-                      src={m.avatar}
-                      alt={m.name}
-                      referrerPolicy="no-referrer"
-                      className="w-9 h-9 rounded-full object-cover shrink-0"
-                    />
+                    <MemberAvatar src={m.avatar} name={m.name} size="md" />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white truncate">
                         <span className="truncate">{m.name}</span>
@@ -686,12 +706,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               return (
                 <div key={m.id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-3 min-w-0">
-                    <img
-                      src={m.avatar}
-                      alt={m.name}
-                      referrerPolicy="no-referrer"
-                      className="w-8 h-8 rounded-full object-cover shrink-0"
-                    />
+                    <MemberAvatar src={m.avatar} name={m.name} size="sm" />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white truncate">
@@ -1111,7 +1126,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setEditingPkg(pkg)}
-                    className="text-[#489FFF] font-semibold hover:underline"
+                    className="text-[#2563EB] dark:text-[#489FFF] font-semibold hover:underline"
                   >
                     Configure
                   </button>
@@ -1296,13 +1311,21 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               <div className="h-60">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={analytics.dailyActivitySeries}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5EAF2" />
-                    <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Line type="monotone" dataKey="posts" stroke="#081440" strokeWidth={2} name="Posts" />
-                    <Line type="monotone" dataKey="interactions" stroke="#489FFF" strokeWidth={2} name="Interactions" />
-                    <Line type="monotone" dataKey="opportunityClicks" stroke="#16A34A" strokeWidth={2} name="Opportunity Clicks" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#94A3B8" strokeOpacity={0.25} />
+                    <XAxis dataKey="date" stroke="#94A3B8" tick={{ fontSize: 11, fill: '#64748B' }} />
+                    <YAxis allowDecimals={false} stroke="#94A3B8" tick={{ fontSize: 11, fill: '#64748B' }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#0D1527',
+                        borderColor: '#1E293B',
+                        color: '#F8FAFC',
+                        borderRadius: '0.75rem',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Line type="monotone" dataKey="posts" stroke="#2563EB" strokeWidth={2.2} dot={{ r: 3 }} name="Posts" />
+                    <Line type="monotone" dataKey="interactions" stroke="#489FFF" strokeWidth={2.2} dot={{ r: 3 }} name="Interactions" />
+                    <Line type="monotone" dataKey="opportunityClicks" stroke="#16A34A" strokeWidth={2.2} dot={{ r: 3 }} name="Opportunity Clicks" />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -1315,11 +1338,19 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               <div className="h-60">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={analytics.categoryBreakdown.slice(0, 8)}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5EAF2" />
-                    <XAxis dataKey="category" tick={{ fontSize: 10 }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Bar dataKey="posts" fill="#081440" name="Posts" radius={[4, 4, 0, 0]} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#94A3B8" strokeOpacity={0.25} />
+                    <XAxis dataKey="category" stroke="#94A3B8" tick={{ fontSize: 10, fill: '#64748B' }} />
+                    <YAxis allowDecimals={false} stroke="#94A3B8" tick={{ fontSize: 11, fill: '#64748B' }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#0D1527',
+                        borderColor: '#1E293B',
+                        color: '#F8FAFC',
+                        borderRadius: '0.75rem',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Bar dataKey="posts" fill="#2563EB" name="Posts" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="engagement" fill="#489FFF" name="Engagement" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>

@@ -1,7 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { X, Search, Send, Check, Users } from 'lucide-react';
 import { CommunityAuthor, CommunityPost } from './types';
 import { MemberRankBadge } from './MemberRankBadge';
+import { MemberAvatar } from './MemberAvatar';
 
 interface ShareToConnectionModalProps {
   isOpen: boolean;
@@ -35,6 +36,18 @@ export const ShareToConnectionModal: React.FC<ShareToConnectionModalProps> = ({
     );
   }, [acceptedConnections, query]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !post) return null;
 
   const toggle = (id: string) => {
@@ -51,8 +64,17 @@ export const ShareToConnectionModal: React.FC<ShareToConnectionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-      <div className="w-full max-w-md bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Share with Accepted Connections"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden"
+      >
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5EAF2] dark:border-slate-800">
           <div>
             <h3 className="text-sm font-bold text-[#081440] dark:text-white">
@@ -65,6 +87,7 @@ export const ShareToConnectionModal: React.FC<ShareToConnectionModalProps> = ({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close share dialog"
             className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-4 h-4" />
@@ -116,48 +139,63 @@ export const ShareToConnectionModal: React.FC<ShareToConnectionModalProps> = ({
               </div>
 
               <div className="max-h-52 overflow-y-auto space-y-1.5">
-                {filtered.map((conn) => {
-                  const picked = selectedIds.includes(conn.id);
-                  return (
-                    <button
-                      key={conn.id}
-                      type="button"
-                      onClick={() => toggle(conn.id)}
-                      className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-lg border text-left transition-colors ${
-                        picked
-                          ? 'border-[#489FFF] bg-[#489FFF]/10'
-                          : 'border-[#E5EAF2] dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <img
-                          src={conn.avatar}
-                          alt={conn.name}
-                          referrerPolicy="no-referrer"
-                          className="w-8 h-8 rounded-full object-cover shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white truncate">
-                            <span className="truncate">{conn.name}</span>
-                            <MemberRankBadge rank={conn.rank} seedId={conn.id || conn.username} size="xs" />
-                          </div>
-                          <div className="text-[11px] text-slate-500 truncate">
-                            @{conn.username} · {conn.headline}
-                          </div>
-                        </div>
-                      </div>
-                      <span
-                        className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
+                {filtered.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-500 space-y-2">
+                    <p>No connections match &ldquo;{query}&rdquo;.</p>
+                    {query && (
+                      <button
+                        type="button"
+                        onClick={() => setQuery('')}
+                        className="text-[#2563EB] dark:text-[#489FFF] font-semibold hover:underline"
+                      >
+                        Clear search
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  filtered.map((conn) => {
+                    const picked = selectedIds.includes(conn.id);
+                    return (
+                      <button
+                        key={conn.id}
+                        type="button"
+                        onClick={() => toggle(conn.id)}
+                        className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-lg border text-left transition-colors ${
                           picked
-                            ? 'bg-[#081440] border-[#081440] dark:bg-[#489FFF] dark:border-[#489FFF] text-white dark:text-[#081440]'
-                            : 'border-slate-300 dark:border-slate-600'
+                            ? 'border-[#489FFF] bg-[#489FFF]/10'
+                            : 'border-[#E5EAF2] dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50'
                         }`}
                       >
-                        {picked && <Check className="w-3 h-3" />}
-                      </span>
-                    </button>
-                  );
-                })}
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <MemberAvatar
+                            src={conn.avatar}
+                            name={conn.name}
+                            size="md"
+                            className="w-8 h-8"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white truncate">
+                              <span className="truncate">{conn.name}</span>
+                              <MemberRankBadge rank={conn.rank} seedId={conn.id || conn.username} size="xs" />
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate">
+                              @{conn.username} · {conn.headline}
+                            </div>
+                          </div>
+                        </div>
+                        <span
+                          className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
+                            picked
+                              ? 'bg-[#081440] border-[#081440] dark:bg-[#489FFF] dark:border-[#489FFF] text-white dark:text-[#081440]'
+                              : 'border-slate-300 dark:border-slate-600'
+                          }`}
+                        >
+                          {picked && <Check className="w-3 h-3" />}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
               </div>
 
               <input

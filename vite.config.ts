@@ -1,9 +1,8 @@
 import path from 'path';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig(({ mode }) => {
-    const env = loadEnv(mode, '.', '');
+export default defineConfig(() => {
     return {
       plugins: [
         VitePWA({
@@ -49,6 +48,7 @@ export default defineConfig(({ mode }) => {
           },
           workbox: {
             globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+            globIgnores: ['assets/aistudio/**'],
             maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
             navigateFallback: '/index.html',
             navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
@@ -110,10 +110,6 @@ export default defineConfig(({ mode }) => {
         host: '0.0.0.0',
         port: 3000,
         hmr: process.env.DISABLE_HMR !== 'true',
-      },
-      define: {
-        'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY || ''),
-        'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY || '')
       },
       resolve: {
         alias: {

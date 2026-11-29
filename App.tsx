@@ -5,9 +5,9 @@ import HomePage from './pages/HomePage';
 import CommunityPage from './pages/CommunityPage';
 import JobsExplorer from './components/jobs/JobsExplorer';
 import EventsExplorer from './components/events/EventsExplorer';
-import { onAuthStateChange, signOutUser } from './firebase/services/authService';
-import { getUserData } from './firebase/services/userService';
-import { User } from './firebase/types/user';
+import { onAuthStateChange, signOutUser } from './services/authService';
+import { getUserData } from './services/userService';
+import { User } from './types/user';
 import { useTheme } from './src/context/ThemeContext';
 
 const HOME_SECTION_ALIASES: Record<string, string> = {
