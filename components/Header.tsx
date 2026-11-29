@@ -30,7 +30,6 @@ import {
   Bell,
   ChevronDown,
   LayoutGrid,
-  ArrowLeft,
   ArrowLeftRight,
   Search,
   CheckCheck,
@@ -50,6 +49,7 @@ import { formatFog } from '../utils/fogCoinUtils';
 import { INITIAL_JOBS } from './jobs/jobsData';
 import { INITIAL_EVENTS } from './events/eventsData';
 import { SEED_COMMUNITY_POSTS } from './community/communityData';
+import { PWAInstallButton } from './common/PWAInstallButton';
 
 interface HeaderProps {
   currentTheme: Theme;
@@ -60,6 +60,7 @@ interface HeaderProps {
   currentUser: FirebaseUser | null;
   enableBottomMobileBar?: boolean;
   currentRoute?: Route;
+  onOpenShortcuts?: () => void;
 }
 
 // Bottom navigation items for mobile
@@ -86,6 +87,7 @@ export const Header: React.FC<HeaderProps> = ({
   currentUser,
   enableBottomMobileBar = true,
   currentRoute = 'home',
+  onOpenShortcuts,
 }) => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -722,6 +724,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
+                  data-global-search-input="true"
                   value={globalSearchQuery}
                   onFocus={() => setShowGlobalSearchDropdown(true)}
                   onChange={(e) => {
@@ -880,7 +883,19 @@ export const Header: React.FC<HeaderProps> = ({
                 {isLoadingBalance ? 'Loading...' : `Wallet: ${formatFog(userBalance)}`}
               </Button>
             )}
+            <PWAInstallButton variant="header" />
             <ThemeSelector />
+            {onOpenShortcuts && (
+              <button
+                type="button"
+                onClick={onOpenShortcuts}
+                aria-label="Keyboard shortcuts"
+                title="Keyboard shortcuts (?)"
+                className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors text-xs font-bold shrink-0 cursor-pointer"
+              >
+                ?
+              </button>
+            )}
 
             {/* Activity Notification Bell Dropdown (Desktop & Mobile) */}
             <div className="relative" ref={notificationDropdownRef}>
@@ -1217,22 +1232,6 @@ export const Header: React.FC<HeaderProps> = ({
                 </>
               )}
             </div>
-
-            {currentRoute && currentRoute !== 'home' && (
-              <motion.button
-                type="button"
-                onClick={() => handleNavClick('home')}
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.96 }}
-                aria-label="Back to landing page"
-                title="Back to landing page"
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-[#081440] hover:bg-[#0e205e] dark:bg-[#489FFF] dark:hover:bg-[#3A8EE8] text-white dark:text-[#081440] text-xs font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-                <span className="sm:hidden">Back</span>
-                <span className="hidden sm:inline">Back to Home</span>
-              </motion.button>
-            )}
 
             <div className="flex md:hidden items-center gap-1">
               {!isLoggedIn ? (

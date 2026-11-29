@@ -1,7 +1,15 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
-import { initializeFirestore, setLogLevel } from "firebase/firestore";
+import {
+  CACHE_SIZE_UNLIMITED,
+  Firestore,
+  initializeFirestore,
+  memoryLocalCache,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  setLogLevel,
+} from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { getMessaging, isSupported } from "firebase/messaging";
 import firebaseConfig from "../firebase-applet-config.json";
@@ -19,10 +27,38 @@ try {
   // ignore
 }
 
-// Initialize Cloud Firestore with long polling to ensure stable connection behind proxies and iframes
-export const db = initializeFirestore(app, {
-  experimentalForceLongPolling: true,
-}, firebaseConfig.firestoreDatabaseId);
+// Initialize Cloud Firestore with persistent IndexedDB offline cache + multi-tab sync
+// Keeps experimentalForceLongPolling for stable connections behind proxies and iframes
+let dbInstance: Firestore;
+let persistenceEnabled = false;
+
+try {
+  dbInstance = initializeFirestore(
+    app,
+    {
+      experimentalForceLongPolling: true,
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+        cacheSizeBytes: CACHE_SIZE_UNLIMITED,
+      }),
+    },
+    firebaseConfig.firestoreDatabaseId
+  );
+  persistenceEnabled = true;
+} catch {
+  // Fallback when IndexedDB is restricted (e.g., private browsing or third-party iframe limits)
+  dbInstance = initializeFirestore(
+    app,
+    {
+      experimentalForceLongPolling: true,
+      localCache: memoryLocalCache(),
+    },
+    firebaseConfig.firestoreDatabaseId
+  );
+}
+
+export const db = dbInstance;
+export const isFirestorePersistenceEnabled = persistenceEnabled;
 
 // Initialize Firebase Storage and get a reference to the service
 export const storage = getStorage(app);

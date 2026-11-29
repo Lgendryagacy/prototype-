@@ -42,6 +42,7 @@ import {
 } from './types';
 import { JobItem } from '../jobs/jobsData';
 import { EventItem } from '../events/eventsData';
+import { MemberRankBadge } from './MemberRankBadge';
 import {
   POST_TYPE_LABELS,
   REACTION_META,
@@ -389,12 +390,20 @@ export const PostCard: React.FC<PostCardProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenProfile(post.author)}
-                className="text-[13.5px] font-bold text-[#081440] dark:text-white hover:text-[#2563EB] dark:hover:text-[#489FFF] transition-colors text-left leading-snug break-words"
+                className="inline-flex flex-wrap items-center gap-1.5 text-[13.5px] font-bold text-[#081440] dark:text-white hover:text-[#2563EB] dark:hover:text-[#489FFF] transition-colors text-left leading-snug break-words"
               >
-                {post.author.name}
+                <span>{post.author.name}</span>
                 {post.author.verified && (
-                  <BadgeCheck className="inline-block w-3.5 h-3.5 ml-1 -mt-0.5 text-[#2563EB] dark:text-[#489FFF] shrink-0" />
+                  <BadgeCheck className="inline-block w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF] shrink-0" />
                 )}
+                <MemberRankBadge
+                  rank={
+                    post.author.rank ??
+                    allMembers.find((m) => m.id === post.authorId || m.username === post.author.username)?.rank
+                  }
+                  seedId={post.authorId || post.author.username}
+                  size="sm"
+                />
               </button>
             </div>
             <div className="text-[12px] text-slate-500 dark:text-slate-400 break-words leading-snug mt-0.5">
@@ -1025,9 +1034,22 @@ export const PostCard: React.FC<PostCardProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onOpenProfile(comment.author)}
-                                  className="font-bold text-[#081440] dark:text-white hover:text-[#2563EB] dark:hover:text-[#489FFF]"
+                                  className="inline-flex items-center gap-1 font-bold text-[#081440] dark:text-white hover:text-[#2563EB] dark:hover:text-[#489FFF]"
                                 >
-                                  {comment.author.name}
+                                  <span>{comment.author.name}</span>
+                                  {comment.author.verified && (
+                                    <BadgeCheck className="inline-block w-3 h-3 text-[#2563EB] dark:text-[#489FFF] shrink-0" />
+                                  )}
+                                  <MemberRankBadge
+                                    rank={
+                                      comment.author.rank ??
+                                      allMembers.find(
+                                        (m) => m.id === comment.authorId || m.username === comment.author.username
+                                      )?.rank
+                                    }
+                                    seedId={comment.authorId || comment.author.username}
+                                    size="xs"
+                                  />
                                 </button>
                                 <span className="text-slate-500 dark:text-slate-400">
                                   @{comment.author.username} · {formatRelativeTime(comment.createdAt)}

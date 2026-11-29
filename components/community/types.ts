@@ -46,6 +46,7 @@ export interface CommunityAuthor {
   name: string;
   headline: string;
   role?: 'user' | 'moderator' | 'admin';
+  rank?: number;
   avatar: string;
   verified?: boolean;
   bio?: string;
@@ -455,6 +456,7 @@ export type CommunityFeedTab =
   | 'for-you'
   | 'trending'
   | 'latest'
+  | 'network'
   | 'following'
   | 'discussions'
   | 'opportunities';

@@ -818,32 +818,60 @@ export async function deleteCommunityDocument(collectionName: string, docId: str
   }
 }
 
+export interface CollectionSnapshotMeta {
+  fromCache: boolean;
+  hasPendingWrites: boolean;
+  hydrated: boolean;
+}
+
 export function subscribeCollection<T extends { id: string }>(
   collectionName: string,
   cacheKey: string,
   fallbackItems: T[],
   onData: (items: T[]) => void,
-  seedIfEmpty = false
+  seedIfEmpty = false,
+  options?: {
+    emitInitialCache?: boolean;
+    onSnapshotMeta?: (meta: CollectionSnapshotMeta) => void;
+  }
 ): Unsubscribe {
-  // Emit cached/fallback immediately for instant responsive render
-  const initial = readLocalCache<T[]>(cacheKey, fallbackItems);
-  onData(initial);
+  const emitInitialCache = options?.emitInitialCache ?? true;
+  const cachedInitial = readLocalCache<T[]>(cacheKey, fallbackItems);
+  if (emitInitialCache) {
+    onData(cachedInitial);
+  }
 
   let seeded = false;
   try {
     const colRef = collection(db, collectionName);
     return onSnapshot(
       colRef,
+      { includeMetadataChanges: true },
       (snapshot) => {
-        if (snapshot.empty && seedIfEmpty && !seeded && fallbackItems.length > 0) {
+        const fromCache = snapshot.metadata.fromCache;
+        const hasPendingWrites = snapshot.metadata.hasPendingWrites;
+
+        // If offline and Firestore's IndexedDB cache hasn't populated this collection yet,
+        // preserve previously cached/fallback items rather than overwriting them with an empty list.
+        if (snapshot.empty && fromCache) {
+          if (!emitInitialCache && cachedInitial.length > 0) {
+            onData(cachedInitial);
+          }
+          options?.onSnapshotMeta?.({ fromCache, hasPendingWrites, hydrated: true });
+          return;
+        }
+
+        if (snapshot.empty && seedIfEmpty && !seeded && fallbackItems.length > 0 && !fromCache) {
           seeded = true;
           fallbackItems.forEach((item) => {
             void saveCommunityDocument(collectionName, item);
           });
           writeLocalCache(cacheKey, fallbackItems);
           onData(fallbackItems);
+          options?.onSnapshotMeta?.({ fromCache, hasPendingWrites, hydrated: true });
           return;
         }
+
         if (!snapshot.empty) {
           const rows: T[] = snapshot.docs.map((d) => ({
             id: d.id,
@@ -851,20 +879,27 @@ export function subscribeCollection<T extends { id: string }>(
           })) as T[];
           writeLocalCache(cacheKey, rows);
           onData(rows);
-        } else {
-          // Keep empty state accurately when not seeding
-          if (!seedIfEmpty) {
-            writeLocalCache(cacheKey, []);
-            onData([]);
-          }
+        } else if (!seedIfEmpty) {
+          writeLocalCache(cacheKey, []);
+          onData([]);
         }
+
+        options?.onSnapshotMeta?.({ fromCache, hasPendingWrites, hydrated: true });
       },
       (error) => {
         handleFirestoreError(error, OperationType.LIST, collectionName);
+        if (!emitInitialCache && cachedInitial.length > 0) {
+          onData(cachedInitial);
+        }
+        options?.onSnapshotMeta?.({ fromCache: true, hasPendingWrites: false, hydrated: true });
       }
     );
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, collectionName);
+    if (!emitInitialCache && cachedInitial.length > 0) {
+      onData(cachedInitial);
+    }
+    options?.onSnapshotMeta?.({ fromCache: true, hasPendingWrites: false, hydrated: true });
     return () => {};
   }
 }

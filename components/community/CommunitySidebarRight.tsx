@@ -15,6 +15,7 @@ import {
 } from './types';
 import { JobItem } from '../jobs/jobsData';
 import { EventItem } from '../events/eventsData';
+import { MemberRankBadge } from './MemberRankBadge';
 
 interface CommunitySidebarRightProps {
   posts: CommunityPost[];
@@ -139,6 +140,7 @@ export const CommunitySidebarRight: React.FC<CommunitySidebarRightProps> = ({
       name: string;
       username: string;
       avatar: string;
+      rank?: number;
       authorObj?: CommunityAuthor;
     }> = [];
     const seen = new Set<string>();
@@ -152,6 +154,7 @@ export const CommunitySidebarRight: React.FC<CommunitySidebarRightProps> = ({
         name: entry.providerName,
         username: entry.providerUsername,
         avatar: entry.providerAvatar,
+        rank: authorObj?.rank,
         authorObj,
       });
     });
@@ -171,6 +174,7 @@ export const CommunitySidebarRight: React.FC<CommunitySidebarRightProps> = ({
         name: m.name,
         username: m.username,
         avatar: m.avatar,
+        rank: m.rank,
         authorObj: m,
       });
     });
@@ -264,8 +268,13 @@ export const CommunitySidebarRight: React.FC<CommunitySidebarRightProps> = ({
                     className="w-9 h-9 rounded-full object-cover shrink-0 border border-[#E5EAF2] dark:border-slate-700"
                   />
                   <div className="min-w-0">
-                    <div className="text-[13px] font-bold text-[#081440] dark:text-white truncate group-hover:text-[#2563EB] dark:group-hover:text-[#489FFF] leading-tight">
-                      {person.name}
+                    <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#081440] dark:text-white truncate group-hover:text-[#2563EB] dark:group-hover:text-[#489FFF] leading-tight">
+                      <span className="truncate">{person.name}</span>
+                      <MemberRankBadge
+                        rank={person.rank}
+                        seedId={person.id || person.username}
+                        size="xs"
+                      />
                     </div>
                     <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                       @{person.username}

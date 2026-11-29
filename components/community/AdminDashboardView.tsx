@@ -50,6 +50,7 @@ import {
 } from './types';
 import { computeRealAnalytics } from '../../firebase/services/communityService';
 import { formatRelativeTime, REPORT_REASON_LABELS } from './communityData';
+import { MemberRankBadge } from './MemberRankBadge';
 
 interface AdminDashboardViewProps {
   isAdmin: boolean;
@@ -392,8 +393,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/60 border border-[#E5EAF2] dark:border-slate-800 space-y-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div>
-                      <span className="font-bold text-slate-900 dark:text-white">{p.author.name}</span>{' '}
+                    <div className="inline-flex flex-wrap items-center gap-1.5">
+                      <span className="font-bold text-slate-900 dark:text-white">{p.author.name}</span>
+                      <MemberRankBadge
+                        rank={p.author.rank ?? members.find((m) => m.id === p.authorId)?.rank}
+                        seedId={p.authorId || p.author.username}
+                        size="xs"
+                      />
                       <span className="text-slate-400">
                         · {p.category} · {formatRelativeTime(p.createdAt)}
                       </span>
@@ -611,8 +617,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       className="w-9 h-9 rounded-full object-cover shrink-0"
                     />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                        {m.name} <span className="font-normal text-slate-400">@{m.username}</span>
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white truncate">
+                        <span className="truncate">{m.name}</span>
+                        <MemberRankBadge rank={m.rank} seedId={m.id || m.username} size="xs" />
+                        <span className="font-normal text-slate-400 truncate">@{m.username}</span>
                       </div>
                       <div className="text-[11px] text-slate-500 tabular-nums">
                         {userPosts} posts · {userReports} reports · Status:{' '}
@@ -686,8 +694,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-slate-900 dark:text-white truncate">
-                          {m.name} <span className="font-normal text-slate-400">@{m.username}</span>
+                        <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white truncate">
+                          <span className="truncate">{m.name}</span>
+                          <MemberRankBadge rank={m.rank} seedId={m.id || m.username} size="xs" />
+                          <span className="font-normal text-slate-400 truncate">@{m.username}</span>
                         </span>
                         {spamSignal && (
                           <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">

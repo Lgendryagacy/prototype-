@@ -113,6 +113,10 @@ import {
 import { UserProfileModal } from '../components/community/UserProfileModal';
 import { NotificationDropdown } from '../components/community/NotificationDropdown';
 import { AdminDashboardView } from '../components/community/AdminDashboardView';
+import { CommunityFeedSkeletonList } from '../components/common/FeedSkeletons';
+import { PWAInstallButton } from '../components/common/PWAInstallButton';
+import { MemberRankBadge } from '../components/community/MemberRankBadge';
+import { getAllUserRankingsMap, getUserRank } from '../firebase/services/rankingService';
 
 interface CommunityPageProps {
   navigate: (route: Route | string) => void;
@@ -138,7 +142,30 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
   const [posts, setPosts] = useState<CommunityPost[]>(defaults.posts);
   const [comments, setComments] = useState<CommunityComment[]>(defaults.comments);
   const [categories, setCategories] = useState<CommunityCategory[]>(defaults.categories);
-  const [members, setMembers] = useState<CommunityAuthor[]>(defaults.members);
+  const [rawMembers, setMembers] = useState<CommunityAuthor[]>(defaults.members);
+  const [userRankingsMap, setUserRankingsMap] = useState<Record<string, number>>(() => {
+    try {
+      const cached = localStorage.getItem('fogsly_comm_user_ranks');
+      if (cached) return JSON.parse(cached);
+    } catch {
+      // ignore
+    }
+    return {};
+  });
+  const [currentUserRank, setCurrentUserRank] = useState<number | undefined>(() =>
+    typeof currentUser?.rank === 'number' ? currentUser.rank : undefined
+  );
+  const members = useMemo(() => {
+    return rawMembers.map((m) => {
+      const liveRank =
+        m.id === currentUser?.uid && typeof currentUserRank === 'number'
+          ? currentUserRank
+          : typeof userRankingsMap[m.id] === 'number'
+            ? userRankingsMap[m.id]
+            : m.rank;
+      return typeof liveRank === 'number' && liveRank !== m.rank ? { ...m, rank: liveRank } : m;
+    });
+  }, [rawMembers, userRankingsMap, currentUser?.uid, currentUserRank]);
   const [follows, setFollows] = useState<CommunityFollow[]>([]);
   const [connections, setConnections] = useState<CommunityConnectionRecord[]>([]);
   const [conversations, setConversations] = useState<CommunityConversation[]>([]);
@@ -159,9 +186,9 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
 
   const [feedSortBy, setFeedSortBy] = useState<CommunitySortBy>('relevant');
   const [feedTypeFilter, setFeedTypeFilter] = useState<'all' | CommunityPostType>('all');
-  const [isFeedHydrating, setIsFeedHydrating] = useState<boolean>(false);
+  const [isFeedHydrating, setIsFeedHydrating] = useState<boolean>(true);
   const [searchFocused, setSearchFocused] = useState(false);
-  const [isPreviewMode, setIsPreviewMode] = useState<boolean>(true);
+  const isPreviewMode = false;
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [myPostsInitialTab, setMyPostsInitialTab] = useState<'all' | 'approved' | 'pending' | 'rejected' | 'draft'>('all');
 
@@ -333,6 +360,56 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
     });
   }, [currentUser]);
 
+  // Hydrate FOGSLY NFT login rank numbers from Firestore (for current user & all community members)
+  useEffect(() => {
+    let active = true;
+
+    void getAllUserRankingsMap().then((rankMap) => {
+      if (!active || Object.keys(rankMap).length === 0) return;
+      setUserRankingsMap((prev) => {
+        const merged = { ...prev, ...rankMap };
+        try {
+          localStorage.setItem('fogsly_comm_user_ranks', JSON.stringify(merged));
+        } catch {
+          // ignore
+        }
+        return merged;
+      });
+    });
+
+    if (!currentUser?.uid) {
+      setCurrentUserRank(undefined);
+      return () => {
+        active = false;
+      };
+    }
+
+    if (typeof currentUser.rank === 'number') {
+      setCurrentUserRank(currentUser.rank);
+    }
+
+    void getUserRank(currentUser.uid)
+      .catch(() => null)
+      .then((rank) => {
+      if (!active || typeof rank !== 'number') return;
+      setCurrentUserRank(rank);
+      setUserRankingsMap((prev) => {
+        if (prev[currentUser.uid] === rank) return prev;
+        const merged = { ...prev, [currentUser.uid]: rank };
+        try {
+          localStorage.setItem('fogsly_comm_user_ranks', JSON.stringify(merged));
+        } catch {
+          // ignore
+        }
+        return merged;
+      });
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.uid, currentUser?.rank]);
+
   // Subscribe to Firestore collections (only overwrite local state when Live Cloud mode is active)
   useEffect(() => {
     void fetchLiveFogJobs().then(setLiveJobs);
@@ -447,7 +524,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
     }
 
     setIsFeedHydrating(true);
-    const hydrateTimer = setTimeout(() => setIsFeedHydrating(false), 750);
+    const hydrateTimer = setTimeout(() => setIsFeedHydrating(false), 650);
 
     const unsubs = [
       subscribeCollection<CommunityPost>(
@@ -456,9 +533,15 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
         defaults.posts,
         (rows) => {
           setPosts(rows);
-          setIsFeedHydrating(false);
         },
-        true
+        true,
+        {
+          emitInitialCache: false,
+          onSnapshotMeta: () => {
+            clearTimeout(hydrateTimer);
+            setIsFeedHydrating(false);
+          },
+        }
       ),
       subscribeCollection<CommunityComment>(COLLECTIONS.COMMENTS, 'comments', defaults.comments, setComments, true),
       subscribeCollection<CommunityCategory>(COLLECTIONS.CATEGORIES, 'categories', defaults.categories, setCategories, true),
@@ -797,8 +880,12 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
       if (blockedUserIds.has(p.authorId)) return false;
       if (selectedCategory !== 'All' && p.category !== selectedCategory) return false;
       if (feedTypeFilter !== 'all' && p.type !== feedTypeFilter) return false;
-      if (activeFeedTab === 'following') {
-        if (!followingIds.has(p.authorId) && !acceptedConnectionIds.has(p.authorId) && p.authorId !== currentUserId) {
+      if (activeFeedTab === 'network') {
+        if (!acceptedConnectionIds.has(p.authorId)) {
+          return false;
+        }
+      } else if (activeFeedTab === 'following') {
+        if (!followingIds.has(p.authorId)) {
           return false;
         }
       } else if (activeFeedTab === 'discussions') {
@@ -923,6 +1010,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
         role: 'admin',
         avatar: 'https://api.dicebear.com/9.x/initials/svg?seed=FA&backgroundColor=081440&textColor=ffffff',
         verified: true,
+        rank: 1,
         bio: 'Official FOGSLY moderation & governance team.',
         skills: ['Moderation', 'Community Safety'],
         interests: ['AI', 'Career', 'Startups'],
@@ -931,6 +1019,14 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
         isCurrentUser: true,
       };
     }
+    const resolvedRank =
+      typeof currentUserRank === 'number'
+        ? currentUserRank
+        : typeof currentUser?.rank === 'number'
+          ? currentUser.rank
+          : currentUserId && typeof userRankingsMap[currentUserId] === 'number'
+            ? userRankingsMap[currentUserId]
+            : undefined;
     return {
       id: currentUserId || 'guest',
       username: isLocalPreviewIdentity ? 'you' : userSettings.username,
@@ -941,6 +1037,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
         ? 'https://api.dicebear.com/9.x/initials/svg?seed=Y&backgroundColor=081440&textColor=ffffff'
         : userSettings.avatar,
       verified: verifiedMembership.active || isAdmin,
+      rank: resolvedRank,
       bio: userSettings.bio,
       skills: userSettings.skills,
       interests: userSettings.interests,
@@ -948,7 +1045,30 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
       moderationStatus: userSettings.moderationStatus,
       isCurrentUser: true,
     };
-  }, [currentUserId, isLocalPreviewIdentity, userSettings, isAdmin, verifiedMembership.active]);
+  }, [
+    currentUserId,
+    currentUser?.rank,
+    currentUserRank,
+    userRankingsMap,
+    isLocalPreviewIdentity,
+    userSettings,
+    isAdmin,
+    verifiedMembership.active,
+  ]);
+
+  const resolvedProfileModalMember = useMemo(() => {
+    if (!profileModalMember) return null;
+    if (typeof profileModalMember.rank === 'number') return profileModalMember;
+    const liveRank =
+      profileModalMember.id === currentAuthorObj.id && typeof currentAuthorObj.rank === 'number'
+        ? currentAuthorObj.rank
+        : typeof userRankingsMap[profileModalMember.id] === 'number'
+          ? userRankingsMap[profileModalMember.id]
+          : members.find((m) => m.id === profileModalMember.id)?.rank;
+    return typeof liveRank === 'number'
+      ? { ...profileModalMember, rank: liveRank }
+      : profileModalMember;
+  }, [profileModalMember, currentAuthorObj.id, currentAuthorObj.rank, userRankingsMap, members]);
 
   const handleCreateOrEditPost = async (payload: {
     id?: string;
@@ -2471,11 +2591,36 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
   };
 
   // Helper to render PostCard consistently
-  const renderPostCard = (post: CommunityPost, showStatusBanner = false, openCommentsInitially = false) => (
+  const renderPostCard = (post: CommunityPost, showStatusBanner = false, openCommentsInitially = false) => {
+    const postAuthorLiveRank =
+      typeof post.author.rank === 'number'
+        ? post.author.rank
+        : typeof userRankingsMap[post.author.id] === 'number'
+          ? userRankingsMap[post.author.id]
+          : post.author.id === currentAuthorObj.id
+            ? currentAuthorObj.rank
+            : undefined;
+    const enrichedPost =
+      typeof postAuthorLiveRank === 'number' && postAuthorLiveRank !== post.author.rank
+        ? { ...post, author: { ...post.author, rank: postAuthorLiveRank } }
+        : post;
+    const postCommentsWithRanks = comments.map((c) => {
+      if (c.postId !== post.id || typeof c.author.rank === 'number') return c;
+      const liveRank =
+        typeof userRankingsMap[c.author.id] === 'number'
+          ? userRankingsMap[c.author.id]
+          : c.author.id === currentAuthorObj.id
+            ? currentAuthorObj.rank
+            : undefined;
+      return typeof liveRank === 'number'
+        ? { ...c, author: { ...c.author, rank: liveRank } }
+        : c;
+    });
+    return (
     <PostCard
       key={post.id}
-      post={post}
-      comments={comments}
+      post={enrichedPost}
+      comments={postCommentsWithRanks}
       allMembers={members}
       liveJobs={liveJobs}
       liveEvents={liveEvents}
@@ -2523,7 +2668,8 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
       onVotePoll={handleVotePoll}
       onAcceptAnswer={handleAcceptAnswer}
     />
-  );
+    );
+  };
 
   const openPostInFeed = (postId: string) => {
     setFocusedPostId(postId);
@@ -2617,7 +2763,6 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
     if (currentUser && onLogout) {
       await onLogout();
     } else {
-      setIsPreviewMode(true);
       setActiveSection('feed');
       toast.success('Signed out of current Community session.');
     }
@@ -2664,7 +2809,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
       {/* Main 3-Column Responsive Workspace */}
       <div className="max-w-[1360px] mx-auto px-3 sm:px-6 pt-3 sm:pt-4 space-y-4">
         {/* Integrated Community Search & Workspace Controls Bar */}
-        <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl px-3 sm:px-4 py-2.5 shadow-[0_1px_2px_rgba(8,20,64,0.03)]">
+        <div className="relative bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl px-3 sm:px-4 py-2.5 shadow-[0_1px_2px_rgba(8,20,64,0.03)]">
           <div className="flex items-center justify-between gap-1.5 sm:gap-2.5">
             {/* Left: Back arrow + Mobile drawer trigger + Community Search */}
             <div className="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0">
@@ -2822,8 +2967,13 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                                   className="w-6 h-6 rounded-full object-cover shrink-0"
                                 />
                                 <div className="min-w-0">
-                                  <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                                    {member.name}
+                                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white truncate">
+                                    <span className="truncate">{member.name}</span>
+                                    <MemberRankBadge
+                                      rank={member.rank}
+                                      seedId={member.id || member.username}
+                                      size="xs"
+                                    />
                                   </div>
                                   <div className="text-[11px] text-slate-500 truncate">@{member.username}</div>
                                 </div>
@@ -2876,24 +3026,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                 <Search className="w-4 h-4" />
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !isPreviewMode;
-                  setIsPreviewMode(next);
-                  toast.success(
-                    next
-                      ? 'Switched to Local preview demonstration feed.'
-                      : 'Switched to Live Cloud Firestore feed.'
-                  );
-                }}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EFF6FF] dark:bg-[#13223F] border border-[#DBEAFE] dark:border-[#1E3A5F] text-[12px] font-medium text-[#1D4ED8] dark:text-[#489FFF] hover:bg-[#DBEAFE]/70 transition-colors whitespace-nowrap"
-              >
-                <Monitor className="w-3.5 h-3.5" />
-                <span>{isPreviewMode ? 'Local preview' : 'Live cloud'}</span>
-              </button>
-
-              <div ref={notifRef} className="relative">
+              <div ref={notifRef} className="sm:relative">
                 <button
                   type="button"
                   onClick={() => setNotifOpen((v) => !v)}
@@ -3000,11 +3133,16 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                   <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-700 rounded-2xl shadow-xl py-1.5 z-40 text-xs">
                     <div className="px-3.5 py-2.5 border-b border-[#E5EAF2] dark:border-slate-800">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-[#081440] dark:text-white truncate flex items-center gap-1">
+                        <span className="font-bold text-[#081440] dark:text-white truncate flex items-center gap-1.5">
                           <span className="truncate">{currentAuthorObj.name}</span>
                           {currentAuthorObj.verified && (
                             <BadgeCheck className="w-3.5 h-3.5 text-[#489FFF] shrink-0" />
                           )}
+                          <MemberRankBadge
+                            rank={currentAuthorObj.rank}
+                            seedId={currentAuthorObj.id || currentAuthorObj.username}
+                            size="xs"
+                          />
                         </span>
                         <span
                           className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
@@ -3052,31 +3190,6 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                           {unreadMessagesCount}
                         </span>
                       )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMyPostsInitialTab('all');
-                        setActiveSection('my-posts');
-                        setUserMenuOpen(false);
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-                    >
-                      <FileText className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" />
-                      <span>My Posts & Drafts</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveSection('bookmarks');
-                        setUserMenuOpen(false);
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-                    >
-                      <Tag className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" />
-                      <span>Saved Posts</span>
                     </button>
 
                     <button
@@ -3172,19 +3285,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                       ) : null}
                     </button>
 
-                    {currentUser ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsPreviewMode((v) => !v);
-                          setUserMenuOpen(false);
-                        }}
-                        className="w-full flex items-center gap-2.5 px-3.5 py-2 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-                      >
-                        <Monitor className="w-3.5 h-3.5" />{' '}
-                        {isPreviewMode ? 'Switch to Live Cloud' : 'Switch to Local Preview'}
-                      </button>
-                    ) : (
+                    {!currentUser && (
                       <button
                         type="button"
                         onClick={() => {
@@ -3197,43 +3298,10 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                       </button>
                     )}
 
-                    <div className="my-1 border-t border-[#E5EAF2] dark:border-slate-800" />
-                    <div className="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      FOGSLY Ecosystem
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUserMenuOpen(false);
-                        navigate('home');
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-                    >
-                      <Home className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" />
-                      <span>Back to Landing Page</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUserMenuOpen(false);
-                        navigate('fog-jobs');
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-                    >
-                      <Briefcase className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" />
-                      <span>Fog Jobs</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUserMenuOpen(false);
-                        navigate('events');
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-                    >
-                      <Calendar className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" />
-                      <span>Events</span>
-                    </button>
+                    <PWAInstallButton
+                      variant="menu"
+                      onActionComplete={() => setUserMenuOpen(false)}
+                    />
 
                     <div className="my-1 border-t border-[#E5EAF2] dark:border-slate-800" />
                     <button
@@ -3281,7 +3349,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* LEFT SIDEBAR (Desktop) */}
-          <div className="hidden lg:block lg:col-span-3 xl:col-span-3 sticky top-4">
+          <div className="hidden lg:block lg:col-span-3 xl:col-span-3 sticky top-20">
             <CommunitySidebarLeft
               currentAuthor={currentAuthorObj}
               isSignedIn={Boolean(currentUser)}
@@ -3411,140 +3479,59 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                   </div>
                 )}
 
-                {/* Inline Quick Composer Card */}
-                <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-4 shadow-[0_1px_2px_rgba(8,20,64,0.03)]">
-                  <div className="flex items-center gap-3 min-w-0">
-                    {currentUser && !isPreviewMode && currentAuthorObj.avatar && !currentAuthorObj.avatar.includes('dicebear') ? (
-                      <img
-                        src={currentAuthorObj.avatar}
-                        alt={currentAuthorObj.name}
-                        referrerPolicy="no-referrer"
-                        className="w-9 h-9 rounded-full object-cover shrink-0 border border-[#E5EAF2] dark:border-slate-700"
-                      />
-                    ) : (
-                      <div className="w-9 h-9 rounded-full bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] font-bold text-sm flex items-center justify-center shrink-0">
-                        {headerAvatarInitial}
-                      </div>
+                {/* 3 Feed Filter Dropdown Boxes */}
+                <div className="grid grid-cols-3 gap-2">
+                  <select
+                    aria-label="Feed view"
+                    value={activeFeedTab}
+                    onChange={(e) => {
+                      setActiveFeedTab(e.target.value as CommunityFeedTab);
+                      setVisibleCount(PAGE_SIZE);
+                    }}
+                    className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl bg-white dark:bg-[#0D1527] border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF] shadow-[0_1px_2px_rgba(8,20,64,0.03)]"
+                  >
+                    <option value="for-you">For You</option>
+                    <option value="trending">Trending</option>
+                    <option value="latest">Latest</option>
+                    <option value="network">Network</option>
+                    <option value="following">Following</option>
+                    {activeFeedTab === 'discussions' && (
+                      <option value="discussions">Discussions</option>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => openComposerWithOptions({ type: 'discussion' })}
-                      className="flex-1 min-w-0 text-left px-4 py-2.5 rounded-full bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 text-xs sm:text-[13.5px] text-slate-500 hover:border-[#2563EB] dark:hover:border-[#489FFF] transition-colors truncate whitespace-nowrap"
-                    >
-                      Share knowledge, ask a question or connect...
-                    </button>
-                  </div>
+                    {activeFeedTab === 'opportunities' && (
+                      <option value="opportunities">Opportunities</option>
+                    )}
+                  </select>
 
-                  <div className="mt-3 pl-12 flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => openComposerWithOptions({ type: 'question' })}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900/70 hover:border-[#2563EB] hover:text-[#081440] dark:hover:border-[#489FFF] dark:hover:text-[#489FFF] text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
-                    >
-                      <HelpCircle className="w-3.5 h-3.5 text-slate-600 dark:text-[#489FFF]" />
-                      <span>Question</span>
-                    </button>
+                  <select
+                    aria-label="Filter by post type"
+                    value={feedTypeFilter}
+                    onChange={(e) => {
+                      setFeedTypeFilter(e.target.value as 'all' | CommunityPostType);
+                      setVisibleCount(PAGE_SIZE);
+                    }}
+                    className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl bg-white dark:bg-[#0D1527] border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF] shadow-[0_1px_2px_rgba(8,20,64,0.03)]"
+                  >
+                    <option value="all">All types</option>
+                    <option value="question">Questions</option>
+                    <option value="poll">Polls</option>
+                    <option value="discussion">Discussions</option>
+                    <option value="knowledge_sharing">Knowledge</option>
+                  </select>
 
-                    <button
-                      type="button"
-                      onClick={() => openComposerWithOptions({ type: 'poll' })}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900/70 hover:border-[#2563EB] hover:text-[#081440] dark:hover:border-[#489FFF] dark:hover:text-[#489FFF] text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
-                    >
-                      <BarChart2 className="w-3.5 h-3.5 text-slate-600 dark:text-[#489FFF]" />
-                      <span>Poll</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => openComposerWithOptions({ type: 'general_update', autoPhoto: true })}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900/70 hover:border-[#2563EB] hover:text-[#081440] dark:hover:border-[#489FFF] dark:hover:text-[#489FFF] text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
-                    >
-                      <ImageIcon className="w-3.5 h-3.5 text-slate-600 dark:text-[#489FFF]" />
-                      <span>Photo</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => openComposerWithOptions({ type: 'discussion' })}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900/70 hover:border-[#2563EB] hover:text-[#081440] dark:hover:border-[#489FFF] dark:hover:text-[#489FFF] text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5 text-slate-600 dark:text-[#489FFF]" />
-                      <span>Discussion</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Underline Feed Tabs + Post Type & Sort Dropdowns */}
-                <div className="flex items-center justify-between gap-3 border-b border-[#E5EAF2] dark:border-slate-800 pt-1">
-                  <div className="flex items-center gap-6 overflow-x-auto no-scrollbar">
-                    {[
-                      { id: 'for-you', label: 'For You', icon: Sparkles },
-                      { id: 'trending', label: 'Trending', icon: Flame },
-                      { id: 'latest', label: 'Latest', icon: Clock },
-                      ...(activeFeedTab === 'following'
-                        ? [{ id: 'following', label: 'Following', icon: Users }]
-                        : []),
-                      ...(activeFeedTab === 'discussions'
-                        ? [{ id: 'discussions', label: 'Discussions', icon: MessageSquare }]
-                        : []),
-                      ...(activeFeedTab === 'opportunities'
-                        ? [{ id: 'opportunities', label: 'Opportunities', icon: Briefcase }]
-                        : []),
-                    ].map((t) => {
-                      const active = activeFeedTab === t.id;
-                      return (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => {
-                            setActiveFeedTab(t.id as CommunityFeedTab);
-                            setVisibleCount(PAGE_SIZE);
-                          }}
-                          className={`relative pb-3 pt-1 text-[13px] font-semibold transition-colors whitespace-nowrap ${
-                            active
-                              ? 'text-[#2563EB] dark:text-[#489FFF]'
-                              : 'text-slate-600 dark:text-slate-400 hover:text-[#081440] dark:hover:text-slate-200'
-                          }`}
-                        >
-                          {t.label}
-                          {active && (
-                            <span className="absolute left-0 right-0 bottom-0 h-[2.5px] rounded-full bg-[#2563EB] dark:bg-[#489FFF]" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="pb-2 flex items-center gap-2 shrink-0">
-                    <select
-                      aria-label="Filter by post type"
-                      value={feedTypeFilter}
-                      onChange={(e) => {
-                        setFeedTypeFilter(e.target.value as 'all' | CommunityPostType);
-                        setVisibleCount(PAGE_SIZE);
-                      }}
-                      className="px-2.5 py-1.5 text-xs font-medium rounded-xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#2563EB]"
-                    >
-                      <option value="all">All types</option>
-                      <option value="question">Questions</option>
-                      <option value="poll">Polls</option>
-                      <option value="discussion">Discussions</option>
-                      <option value="knowledge_sharing">Knowledge</option>
-                    </select>
-                    <select
-                      aria-label="Sort feed posts"
-                      value={feedSortBy}
-                      onChange={(e) => {
-                        setFeedSortBy(e.target.value as CommunitySortBy);
-                        setVisibleCount(PAGE_SIZE);
-                      }}
-                      className="px-3 py-1.5 text-xs font-medium rounded-xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#2563EB]"
-                    >
-                      <option value="relevant">Relevant</option>
-                      <option value="recent">Recent</option>
-                      <option value="top">Top</option>
-                    </select>
-                  </div>
+                  <select
+                    aria-label="Sort feed posts"
+                    value={feedSortBy}
+                    onChange={(e) => {
+                      setFeedSortBy(e.target.value as CommunitySortBy);
+                      setVisibleCount(PAGE_SIZE);
+                    }}
+                    className="w-full min-w-0 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl bg-white dark:bg-[#0D1527] border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF] shadow-[0_1px_2px_rgba(8,20,64,0.03)]"
+                  >
+                    <option value="relevant">Relevant</option>
+                    <option value="recent">Recent</option>
+                    <option value="top">Top</option>
+                  </select>
                 </div>
 
                 {/* Active Search Filter Strip */}
@@ -3610,26 +3597,8 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                 )}
 
                 {/* Feed Posts List */}
-                {isFeedHydrating && feedPosts.length === 0 ? (
-                  <div className="space-y-4" aria-label="Loading community feed">
-                    {[1, 2].map((skeletonIdx) => (
-                      <div
-                        key={skeletonIdx}
-                        className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-5 space-y-3 animate-pulse"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-800" />
-                          <div className="space-y-1.5 flex-1">
-                            <div className="h-3.5 w-32 bg-slate-200 dark:bg-slate-800 rounded" />
-                            <div className="h-2.5 w-24 bg-slate-100 dark:bg-slate-800/70 rounded" />
-                          </div>
-                        </div>
-                        <div className="h-4 w-3/4 bg-slate-200 dark:bg-slate-800 rounded" />
-                        <div className="h-3 w-full bg-slate-100 dark:bg-slate-800/70 rounded" />
-                        <div className="h-3 w-5/6 bg-slate-100 dark:bg-slate-800/70 rounded" />
-                      </div>
-                    ))}
-                  </div>
+                {isFeedHydrating ? (
+                  <CommunityFeedSkeletonList count={3} />
                 ) : feedPosts.length === 0 ? (
                   <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-10 text-center space-y-2">
                     <div className="text-sm font-bold text-[#081440] dark:text-white">
@@ -3847,7 +3816,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
             activeSection !== 'messages' &&
             activeSection !== 'create-post' &&
             activeSection !== 'verification' && (
-            <div className="hidden xl:block xl:col-span-3 sticky top-4">
+            <div className="hidden xl:block xl:col-span-3 sticky top-20">
               <CommunitySidebarRight
                 posts={posts}
                 members={members}
@@ -4060,18 +4029,18 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
       />
 
       <UserProfileModal
-        isOpen={Boolean(profileModalMember)}
+        isOpen={Boolean(resolvedProfileModalMember)}
         onClose={() => setProfileModalMember(null)}
-        member={profileModalMember}
+        member={resolvedProfileModalMember}
         currentUserId={currentUserId}
         posts={posts}
         comments={comments}
         follows={follows}
         connections={connections}
-        isBlocked={Boolean(profileModalMember && blockedUserIds.has(profileModalMember.id))}
+        isBlocked={Boolean(resolvedProfileModalMember && blockedUserIds.has(resolvedProfileModalMember.id))}
         canConnectResult={
-          profileModalMember
-            ? canSendConnectionTo(profileModalMember)
+          resolvedProfileModalMember
+            ? canSendConnectionTo(resolvedProfileModalMember)
             : { allowed: false }
         }
         onToggleFollow={handleToggleFollow}

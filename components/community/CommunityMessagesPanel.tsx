@@ -19,6 +19,7 @@ import {
 } from './types';
 import { formatRelativeTime } from './communityData';
 import { getConversationId } from '../../firebase/services/communityService';
+import { MemberRankBadge } from './MemberRankBadge';
 
 interface CommunityMessagesPanelProps {
   currentUserId: string;
@@ -205,8 +206,9 @@ export const CommunityMessagesPanel: React.FC<CommunityMessagesPanelProps> = ({
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                      {conn.name}
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white truncate">
+                      <span className="truncate">{conn.name}</span>
+                      <MemberRankBadge rank={conn.rank} seedId={conn.id || conn.username} size="xs" />
                     </span>
                     {conv && (
                       <span className="text-[10px] text-slate-400 tabular-nums shrink-0">
@@ -271,8 +273,13 @@ export const CommunityMessagesPanel: React.FC<CommunityMessagesPanelProps> = ({
                     className="w-8 h-8 rounded-full object-cover shrink-0"
                   />
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate hover:text-[#489FFF]">
-                      {activePartner.name}
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white truncate hover:text-[#489FFF]">
+                      <span className="truncate">{activePartner.name}</span>
+                      <MemberRankBadge
+                        rank={activePartner.rank}
+                        seedId={activePartner.id || activePartner.username}
+                        size="xs"
+                      />
                     </div>
                     <div className="text-[11px] text-slate-500 truncate">
                       @{activePartner.username} · {activePartner.headline}

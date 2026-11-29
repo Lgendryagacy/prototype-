@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Trophy, Star, ShieldCheck, Info, Briefcase, Calendar, Award } from 'lucide-react';
 import { CommunityAuthor, OpportunityRating } from './types';
 import { computeTopPeopleLeaderboard } from '../../firebase/services/communityService';
+import { MemberRankBadge } from './MemberRankBadge';
 
 interface TopPeopleViewProps {
   ratings: OpportunityRating[];
@@ -147,9 +148,14 @@ export const TopPeopleView: React.FC<TopPeopleViewProps> = ({
                     <button
                       type="button"
                       onClick={() => memberObj && onOpenProfile(memberObj)}
-                      className="text-sm font-bold text-slate-900 dark:text-white hover:text-[#489FFF] truncate block text-left"
+                      className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white hover:text-[#489FFF] max-w-full text-left"
                     >
-                      {entry.providerName}
+                      <span className="truncate">{entry.providerName}</span>
+                      <MemberRankBadge
+                        rank={memberObj?.rank}
+                        seedId={entry.providerId || entry.providerUsername}
+                        size="xs"
+                      />
                     </button>
                     <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
                       {entry.providerHeadline}

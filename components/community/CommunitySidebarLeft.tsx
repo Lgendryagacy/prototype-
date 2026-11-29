@@ -21,6 +21,7 @@ import {
   CommunityNavSection,
   CommunityPostType,
 } from './types';
+import { MemberRankBadge } from './MemberRankBadge';
 
 interface CommunitySidebarLeftProps {
   currentAuthor: CommunityAuthor;
@@ -115,11 +116,16 @@ export const CommunitySidebarLeft: React.FC<CommunitySidebarLeftProps> = ({
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1 text-[13.5px] font-bold text-[#081440] dark:text-white truncate group-hover:text-[#1D4ED8] dark:group-hover:text-[#489FFF] transition-colors leading-tight">
+            <div className="flex items-center gap-1.5 text-[13.5px] font-bold text-[#081440] dark:text-white truncate group-hover:text-[#1D4ED8] dark:group-hover:text-[#489FFF] transition-colors leading-tight">
               <span className="truncate">{displayName}</span>
               {(isVerified || currentAuthor.verified) && (
                 <BadgeCheck className="w-3.5 h-3.5 text-[#489FFF] shrink-0" />
               )}
+              <MemberRankBadge
+                rank={currentAuthor.rank}
+                seedId={currentAuthor.id || currentAuthor.username}
+                size="xs"
+              />
             </div>
             <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
               {displayHandle}

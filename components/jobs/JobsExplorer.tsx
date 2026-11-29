@@ -37,7 +37,8 @@ import {
 import { INITIAL_JOBS, JobItem } from './jobsData';
 import { toast } from 'react-hot-toast';
 import { Route } from '../../types';
-import { JobCardSkeleton } from '../common/FeedSkeletons';
+import { JobBoardSkeletonList } from '../common/FeedSkeletons';
+import { fetchLiveFogJobs } from '../../firebase/services/communityService';
 
 interface JobsExplorerProps {
   navigate: (route: Route | string) => void;
@@ -108,13 +109,35 @@ export const JobsExplorer: React.FC<JobsExplorerProps> = ({ navigate, currentUse
   const [newJobDescription, setNewJobDescription] = useState('');
   const [newJobTags, setNewJobTags] = useState('React, Next.js, AI, TypeScript, Escrow');
 
-  // Initial fetch simulation for smooth perceived performance
+  // Fetch live jobs from Firestore (with offline persistent cache fallback) while showing skeletons
   useEffect(() => {
+    let active = true;
+    const startedAt = Date.now();
     setIsLoading(true);
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 450);
-    return () => clearTimeout(timer);
+
+    void fetchLiveFogJobs()
+      .then((fetchedJobs) => {
+        if (!active) return;
+        if (fetchedJobs.length > 0) {
+          setJobs((prev) => {
+            const seen = new Set(fetchedJobs.map((j) => j.id));
+            const extras = prev.filter((j) => !seen.has(j.id));
+            return [...fetchedJobs, ...extras];
+          });
+        }
+      })
+      .finally(() => {
+        if (!active) return;
+        const elapsed = Date.now() - startedAt;
+        const remaining = Math.max(0, 320 - elapsed);
+        setTimeout(() => {
+          if (active) setIsLoading(false);
+        }, remaining);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Persist saved jobs
@@ -660,25 +683,22 @@ export const JobsExplorer: React.FC<JobsExplorerProps> = ({ navigate, currentUse
           </div>
         </div>
 
-        {/* Results Counter Bar */}
-        <div className="flex items-center justify-between text-xs text-slate-500 px-1">
-          <div>
-            Showing <span className="font-bold text-slate-900 dark:text-white">{filteredJobs.length}</span> verified {filteredJobs.length === 1 ? 'position' : 'positions'}
-          </div>
-          <div className="flex items-center gap-2">
-            <span>Marketplace:</span>
-            <span className="font-semibold text-blue-600 dark:text-blue-400">Live Escrow Network</span>
-          </div>
-        </div>
-
-        {/* 4. JOB CARDS LIST */}
+        {/* Results Counter Bar & Job Cards List */}
         {isLoading ? (
-          <div className="space-y-4">
-            {[1, 2, 3, 4].map((n) => (
-              <JobCardSkeleton key={n} />
-            ))}
-          </div>
-        ) : filteredJobs.length === 0 ? (
+          <JobBoardSkeletonList count={4} />
+        ) : (
+          <>
+            <div className="flex items-center justify-between text-xs text-slate-500 px-1">
+              <div>
+                Showing <span className="font-bold text-slate-900 dark:text-white">{filteredJobs.length}</span> verified {filteredJobs.length === 1 ? 'position' : 'positions'}
+              </div>
+              <div className="flex items-center gap-2">
+                <span>Marketplace:</span>
+                <span className="font-semibold text-blue-600 dark:text-blue-400">Live Escrow Network</span>
+              </div>
+            </div>
+
+            {filteredJobs.length === 0 ? (
           <div className="p-16 text-center rounded-2xl bg-white dark:bg-[#0E131F] border border-slate-200/90 dark:border-slate-800/90 space-y-4">
             <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto shadow-inner">
               <Briefcase className="w-7 h-7" />
@@ -856,6 +876,8 @@ export const JobsExplorer: React.FC<JobsExplorerProps> = ({ navigate, currentUse
               );
             })}
           </div>
+            )}
+          </>
         )}
       </div>
 

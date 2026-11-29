@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { X, Search, Send, Check, Users } from 'lucide-react';
 import { CommunityAuthor, CommunityPost } from './types';
+import { MemberRankBadge } from './MemberRankBadge';
 
 interface ShareToConnectionModalProps {
   isOpen: boolean;
@@ -136,8 +137,9 @@ export const ShareToConnectionModal: React.FC<ShareToConnectionModalProps> = ({
                           className="w-8 h-8 rounded-full object-cover shrink-0"
                         />
                         <div className="min-w-0">
-                          <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                            {conn.name}
+                          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white truncate">
+                            <span className="truncate">{conn.name}</span>
+                            <MemberRankBadge rank={conn.rank} seedId={conn.id || conn.username} size="xs" />
                           </div>
                           <div className="text-[11px] text-slate-500 truncate">
                             @{conn.username} · {conn.headline}

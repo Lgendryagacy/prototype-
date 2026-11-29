@@ -18,6 +18,7 @@ import {
   CommunityPost,
 } from './types';
 import { formatRelativeTime } from './communityData';
+import { MemberNftBannerCard, MemberRankBadge } from './MemberRankBadge';
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -125,6 +126,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     {member.name}
                   </h2>
                   {member.verified && <BadgeCheck className="w-4 h-4 text-[#489FFF] shrink-0" />}
+                  <MemberRankBadge
+                    rank={member.rank}
+                    seedId={member.id || member.username}
+                    size="sm"
+                  />
                 </div>
                 <div className="text-xs text-slate-500">@{member.username}</div>
                 <div className="text-xs font-medium text-slate-700 dark:text-slate-300 mt-1">
@@ -135,6 +141,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     <MapPin className="w-3 h-3" /> {member.location}
                   </div>
                 )}
+                <div className="mt-2.5">
+                  <MemberNftBannerCard rank={member.rank} seedId={member.id || member.username} />
+                </div>
               </div>
             </div>
 

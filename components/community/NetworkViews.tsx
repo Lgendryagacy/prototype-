@@ -27,6 +27,7 @@ import {
   OpportunityRating,
 } from './types';
 import { formatRelativeTime, REACTION_META } from './communityData';
+import { MemberRankBadge } from './MemberRankBadge';
 
 // ============================================================================
 // MY POSTS VIEW
@@ -368,8 +369,9 @@ export const FollowingView: React.FC<FollowingViewProps> = ({
                     className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#E5EAF2] dark:border-slate-700"
                   />
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-[#489FFF]">
-                      {m.name}
+                    <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-[#489FFF]">
+                      <span className="truncate">{m.name}</span>
+                      <MemberRankBadge rank={m.rank} seedId={m.id || m.username} size="xs" />
                     </div>
                     <div className="text-xs text-slate-500 truncate">
                       @{m.username} · {m.headline}
@@ -551,8 +553,9 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
                       className="w-10 h-10 rounded-full object-cover shrink-0"
                     />
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-[#489FFF]">
-                        {other.name}
+                      <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-[#489FFF]">
+                        <span className="truncate">{other.name}</span>
+                        <MemberRankBadge rank={other.rank} seedId={other.id || other.username} size="xs" />
                       </div>
                       <div className="text-xs text-slate-500 truncate">{other.headline}</div>
                     </div>
@@ -601,8 +604,9 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
                       className="w-10 h-10 rounded-full object-cover shrink-0"
                     />
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                        {sender.name}
+                      <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white truncate">
+                        <span className="truncate">{sender.name}</span>
+                        <MemberRankBadge rank={sender.rank} seedId={sender.id || sender.username} size="xs" />
                       </div>
                       <div className="text-xs text-slate-500 truncate">{sender.headline}</div>
                     </div>
@@ -651,8 +655,9 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
                       className="w-10 h-10 rounded-full object-cover shrink-0"
                     />
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                        {receiver.name}
+                      <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white truncate">
+                        <span className="truncate">{receiver.name}</span>
+                        <MemberRankBadge rank={receiver.rank} seedId={receiver.id || receiver.username} size="xs" />
                       </div>
                       <div className="text-xs text-slate-500 truncate">
                         Sent {formatRelativeTime(rec.createdAt)} · Pending acceptance
@@ -693,8 +698,9 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
                       className="w-10 h-10 rounded-full object-cover shrink-0"
                     />
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-[#489FFF]">
-                        {m.name}
+                      <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-[#489FFF]">
+                        <span className="truncate">{m.name}</span>
+                        <MemberRankBadge rank={m.rank} seedId={m.id || m.username} size="xs" />
                       </div>
                       <div className="text-xs text-slate-500 truncate">{m.headline}</div>
                     </div>
@@ -969,7 +975,10 @@ export const CommunitySettingsView: React.FC<CommunitySettingsViewProps> = ({
                     className="w-8 h-8 rounded-full object-cover"
                   />
                   <div>
-                    <div className="text-xs font-semibold text-slate-900 dark:text-white">{m.name}</div>
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
+                      <span className="truncate">{m.name}</span>
+                      <MemberRankBadge rank={m.rank} seedId={m.id || m.username} size="xs" />
+                    </div>
                     <div className="text-[11px] text-slate-500">@{m.username}</div>
                   </div>
                 </div>

@@ -35,7 +35,7 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
-    <div className="absolute right-0 mt-2 w-[340px] sm:w-[390px] max-w-[92vw] bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden z-40">
+    <div className="absolute inset-x-0 top-full mt-2 sm:inset-x-auto sm:right-0 sm:w-[390px] max-w-full bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden z-40">
       <div className="px-4 py-3 border-b border-[#E5EAF2] dark:border-slate-800 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Bell className="w-4 h-4 text-[#081440] dark:text-[#489FFF]" />

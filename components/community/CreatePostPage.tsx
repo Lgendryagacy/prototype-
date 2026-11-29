@@ -43,6 +43,7 @@ import { JobItem } from '../jobs/jobsData';
 import { EventItem } from '../events/eventsData';
 import { uploadCommunityImage } from '../../firebase/services/communityService';
 import { PostCard } from './PostCard';
+import { MemberRankBadge } from './MemberRankBadge';
 
 interface UploadItemState {
   tempId: string;
@@ -1651,8 +1652,9 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
                               className="w-6 h-6 rounded-full object-cover"
                             />
                             <div className="min-w-0">
-                              <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                                {m.name}
+                              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white truncate">
+                                <span className="truncate">{m.name}</span>
+                                <MemberRankBadge rank={m.rank} seedId={m.id || m.username} size="xs" />
                               </div>
                               <div className="text-[11px] text-slate-500 truncate">
                                 @{m.username} · {m.headline}

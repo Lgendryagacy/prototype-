@@ -1,6 +1,8 @@
 import { 
+  collection,
   doc, 
   getDoc, 
+  getDocs,
   setDoc, 
   updateDoc, 
   runTransaction,
@@ -117,6 +119,43 @@ export const getUserRank = async (userId: string): Promise<number | null> => {
     console.error("Error getting user rank:", error);
     throw error;
   }
+};
+
+/**
+ * Get a map of userId -> rank number across userRankings (with graceful offline/permission fallback)
+ */
+export const getAllUserRankingsMap = async (): Promise<Record<string, number>> => {
+  const map: Record<string, number> = {};
+  try {
+    const snap = await getDocs(collection(db, USER_RANKINGS_COLLECTION));
+    snap.forEach((docSnap) => {
+      const data = docSnap.data();
+      if (typeof data?.rank === 'number' && !Number.isNaN(data.rank)) {
+        map[docSnap.id] = data.rank;
+        if (typeof data.userId === 'string' && data.userId) {
+          map[data.userId] = data.rank;
+        }
+      }
+    });
+  } catch {
+    // ignore offline or permission errors
+  }
+
+  try {
+    const usersSnap = await getDocs(collection(db, "users"));
+    usersSnap.forEach((docSnap) => {
+      const data = docSnap.data();
+      if (typeof data?.rank === 'number' && !Number.isNaN(data.rank)) {
+        if (map[docSnap.id] === undefined) {
+          map[docSnap.id] = data.rank;
+        }
+      }
+    });
+  } catch {
+    // ignore offline or permission errors
+  }
+
+  return map;
 };
 
 /**
