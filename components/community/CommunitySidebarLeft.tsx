@@ -61,6 +61,7 @@ interface CommunitySidebarLeftProps {
   onRequestCustomCategory?: () => void;
   onOpenNotifications?: () => void;
   onOpenSignIn?: () => void;
+  onOpenFullProfile?: () => void;
 }
 
 export const CommunitySidebarLeft: React.FC<CommunitySidebarLeftProps> = ({
@@ -81,6 +82,7 @@ export const CommunitySidebarLeft: React.FC<CommunitySidebarLeftProps> = ({
   onSelectFeedType,
   onOpenComposer,
   onOpenSignIn,
+  onOpenFullProfile,
 }) => {
   const displayName = isPreviewMode || !isSignedIn ? currentAuthor.name || 'You' : currentAuthor.name;
   const displayHandle =
@@ -98,42 +100,59 @@ export const CommunitySidebarLeft: React.FC<CommunitySidebarLeftProps> = ({
   return (
     <aside className="space-y-4">
       {/* Unified Main Sidebar Card */}
-      <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-3.5 shadow-[0_1px_2px_rgba(8,20,64,0.03)]">
-        {/* Member Profile Row */}
-        <button
-          type="button"
-          onClick={() => {
-            if (!isSignedIn && !isPreviewMode && onOpenSignIn) onOpenSignIn();
-            else onSelectSection('settings');
-          }}
-          className="w-full flex items-center gap-3 text-left group pb-3"
-        >
-          <MemberAvatar
-            src={
-              currentAuthor.avatar && !currentAuthor.avatar.includes('dicebear')
-                ? currentAuthor.avatar
-                : null
-            }
-            name={displayName}
-            size="md"
-          />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-[13.5px] font-bold text-[#081440] dark:text-white truncate group-hover:text-[#1D4ED8] dark:group-hover:text-[#489FFF] transition-colors leading-tight">
-              <span className="truncate">{displayName}</span>
-              {(isVerified || currentAuthor.verified) && (
-                <BadgeCheck className="w-3.5 h-3.5 text-[#489FFF] shrink-0" />
-              )}
-              <MemberRankBadge
-                rank={currentAuthor.rank}
-                seedId={currentAuthor.id || currentAuthor.username}
-                size="xs"
+      <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(8,20,64,0.03)]">
+        {/* Executive Mini Cover Strip */}
+        <div className="h-11 bg-gradient-to-r from-[#081440] via-[#0F246B] to-[#2563EB]" />
+        <div className="p-3.5 -mt-6">
+          {/* Member Profile Row */}
+          <button
+            type="button"
+            onClick={() => {
+              if (onOpenFullProfile) onOpenFullProfile();
+              else if (!isSignedIn && !isPreviewMode && onOpenSignIn) onOpenSignIn();
+              else onSelectSection('settings');
+            }}
+            className="w-full flex items-end gap-3 text-left group pb-2.5"
+          >
+            <div className="ring-2 ring-white dark:ring-[#0D1527] rounded-full bg-white dark:bg-[#0D1527]">
+              <MemberAvatar
+                src={
+                  currentAuthor.avatar && !currentAuthor.avatar.includes('dicebear')
+                    ? currentAuthor.avatar
+                    : null
+                }
+                name={displayName}
+                size="md"
               />
             </div>
-            <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-              {displayHandle}
+            <div className="min-w-0 flex-1 pt-4">
+              <div className="flex items-center gap-1.5 text-[13.5px] font-bold text-[#081440] dark:text-white truncate group-hover:text-[#1D4ED8] dark:group-hover:text-[#489FFF] transition-colors leading-tight">
+                <span className="truncate">{displayName}</span>
+                {(isVerified || currentAuthor.verified) && (
+                  <BadgeCheck className="w-3.5 h-3.5 text-[#489FFF] shrink-0" />
+                )}
+                <MemberRankBadge
+                  rank={currentAuthor.rank}
+                  seedId={currentAuthor.id || currentAuthor.username}
+                  size="xs"
+                />
+              </div>
+              <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                {displayHandle}
+              </div>
             </div>
-          </div>
-        </button>
+          </button>
+
+          {onOpenFullProfile && (
+            <button
+              type="button"
+              onClick={onOpenFullProfile}
+              className="w-full mb-3 px-3 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E5EAF2] dark:border-slate-800 hover:border-[#2563EB] dark:hover:border-[#489FFF] text-[11.5px] font-semibold text-[#081440] dark:text-[#489FFF] flex items-center justify-between transition-colors"
+            >
+              <span>View Full Profile</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
 
         {/* Primary CTA Button */}
         <button
@@ -364,6 +383,7 @@ export const CommunitySidebarLeft: React.FC<CommunitySidebarLeftProps> = ({
               Promote an event
             </span>
           </button>
+        </div>
         </div>
       </div>
 

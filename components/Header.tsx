@@ -572,7 +572,7 @@ export const Header: React.FC<HeaderProps> = ({
         ].join(' ')}
         role="banner"
       >
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-6 lg:px-10 h-16 flex items-center justify-between gap-4">
+        <div className="mx-auto max-w-[1400px] px-3 sm:px-5 lg:px-6 h-16 flex items-center justify-between gap-2">
           <motion.button
             onClick={() => {
               navigateWithScroll('home');
@@ -580,7 +580,7 @@ export const Header: React.FC<HeaderProps> = ({
             }}
             initial={{ opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
-            className="flex items-center gap-2.5 group focus:outline-none cursor-pointer"
+            className="flex items-center gap-2 group focus:outline-none cursor-pointer shrink-0"
           >
             <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-300">
               <img 
@@ -589,12 +589,12 @@ export const Header: React.FC<HeaderProps> = ({
                 className="w-full h-full object-contain filter drop-shadow-[0_2px_4px_rgba(0,82,255,0.25)]" 
               />
             </div>
-            <span className="text-xl font-bold tracking-tight bg-gradient-to-r from-[--color-primary] to-[--color-accent] bg-clip-text text-transparent">
+            <span className="text-lg xl:text-xl font-bold tracking-tight bg-gradient-to-r from-[--color-primary] to-[--color-accent] bg-clip-text text-transparent">
               FOGSLY
             </span>
           </motion.button>
 
-          <nav className="hidden md:flex items-center gap-5 lg:gap-7" aria-label="Primary">
+          <nav className="hidden md:flex items-center gap-3.5 lg:gap-5 shrink-0" aria-label="Primary">
             {/* Home */}
             <motion.button
               onClick={() => handleNavClick('home')}
@@ -696,6 +696,26 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             </div>
 
+            {/* Profile */}
+            <motion.button
+              onClick={() => handleNavClick('profile')}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.95 }}
+              className={`relative text-sm font-medium transition-colors py-1 cursor-pointer whitespace-nowrap ${
+                currentRoute === 'profile' || currentRoute === 'public-profile'
+                  ? 'text-[#489fff] font-bold'
+                  : 'text-[--color-text-primary]/80 hover:text-[--color-primary]'
+              }`}
+            >
+              Profile
+              {(currentRoute === 'profile' || currentRoute === 'public-profile') && (
+                <motion.div
+                  layoutId="activeNavIndicator"
+                  className="absolute -bottom-1 left-0 right-0 h-0.5 bg-gradient-to-r from-[#489fff] to-[#081440] rounded-full"
+                />
+              )}
+            </motion.button>
+
             {/* Dashboard */}
             <motion.button
               onClick={() => handleNavClick('dashboard')}
@@ -717,9 +737,9 @@ export const Header: React.FC<HeaderProps> = ({
             </motion.button>
           </nav>
 
-          <div className="flex items-center gap-1 sm:gap-2 md:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Desktop Global Search Bar (Jobs, Community Discussions, Upcoming Events) */}
-            <div ref={globalSearchRef} className="hidden lg:block relative w-52 xl:w-64">
+            <div ref={globalSearchRef} className="hidden xl:block relative w-48 2xl:w-60">
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
@@ -891,7 +911,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={onOpenShortcuts}
                 aria-label="Keyboard shortcuts"
                 title="Keyboard shortcuts (?)"
-                className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors text-xs font-bold shrink-0 cursor-pointer"
+                className="hidden sm:inline-flex w-8 h-8 rounded-full items-center justify-center bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors text-xs font-bold shrink-0 cursor-pointer"
               >
                 ?
               </button>
@@ -1233,24 +1253,16 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </div>
 
-            <div className="flex md:hidden items-center gap-1">
+            <div className="flex md:hidden items-center gap-1 shrink-0">
               {!isLoggedIn ? (
-                <>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-xs pr-0 px-1 py-1.5 h-8 "
-                  >
-                    <LogIn className="w-3 h-3" />
-                    <div className="seperate flex gap-1">
-                      <span className="ml-1"
-                        onClick={() => navigateWithScroll('auth', 'login')}
-                      >Login</span> / <span onClick={() => navigateWithScroll('auth', 'signup')}> Sign Up</span>
-                    </div>
-
-                  </Button>
-                </>
-
+                <button
+                  type="button"
+                  onClick={() => navigateWithScroll('auth', 'login')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] text-[11px] font-semibold whitespace-nowrap shrink-0"
+                >
+                  <LogIn className="w-3 h-3" />
+                  <span>Sign In</span>
+                </button>
               ) : (
                 <>
                   {/* Messages Icon for Mobile - Next to hamburger menu */}

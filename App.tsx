@@ -3,6 +3,7 @@ import { type Route } from './types';
 import FogslyShell from './components/layout/FogslyShell';
 import HomePage from './pages/HomePage';
 import CommunityPage from './pages/CommunityPage';
+import FogslyProfilePage from './pages/FogslyProfilePage';
 import JobsExplorer from './components/jobs/JobsExplorer';
 import EventsExplorer from './components/events/EventsExplorer';
 import { onAuthStateChange, signOutUser } from './services/authService';
@@ -24,9 +25,16 @@ export default function App() {
   // Theme management provided by ThemeContext
   const { theme: currentTheme, setTheme: handleThemeChange } = useTheme();
 
+  const [profileTargetUserId, setProfileTargetUserId] = useState<string | null>(() => {
+    const hash = window.location.hash || '';
+    const q = hash.includes('?') ? hash.split('?')[1] : '';
+    return new URLSearchParams(q).get('user');
+  });
+
   const [currentRoute, setCurrentRoute] = useState<Route>(() => {
     const hash = window.location.hash.replace('#', '').split('?')[0] || window.location.pathname.replace('/', '');
     if (hash === 'community') return 'community';
+    if (hash === 'profile' || hash === 'public-profile') return 'profile';
     if (hash === 'fog-jobs' || hash === 'jobs') return 'fog-jobs';
     if (hash === 'events') return 'events';
     return 'home';
@@ -38,9 +46,15 @@ export default function App() {
   // Sync hash routing if user uses browser navigation or bookmark
   useEffect(() => {
     const handleHashChange = () => {
-      const hash = window.location.hash.replace('#', '').split('?')[0] || window.location.pathname.replace('/', '');
+      const raw = window.location.hash || '';
+      const hash = raw.replace('#', '').split('?')[0] || window.location.pathname.replace('/', '');
+      const q = raw.includes('?') ? raw.split('?')[1] : '';
+      const userParam = new URLSearchParams(q).get('user');
+      setProfileTargetUserId(userParam);
       if (hash === 'community') {
         setCurrentRoute('community');
+      } else if (hash === 'profile' || hash === 'public-profile') {
+        setCurrentRoute('profile');
       } else if (hash === 'fog-jobs' || hash === 'jobs') {
         setCurrentRoute('fog-jobs');
       } else if (hash === 'events') {
@@ -91,6 +105,16 @@ export default function App() {
 
     if (rawTarget === 'community' || rawTarget.startsWith('community?')) {
       setCurrentRoute('community');
+      window.location.hash = rawTarget;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (rawTarget === 'profile' || rawTarget.startsWith('profile?') || rawTarget === 'public-profile') {
+      const q = rawTarget.includes('?') ? rawTarget.split('?')[1] : '';
+      const userParam = new URLSearchParams(q).get('user');
+      setProfileTargetUserId(userParam);
+      setCurrentRoute('profile');
       window.location.hash = rawTarget;
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -155,6 +179,8 @@ export default function App() {
     >
       {currentRoute === 'community' ? (
         <CommunityPage navigate={navigate} currentUser={currentUser} onLogout={handleLogout} />
+      ) : currentRoute === 'profile' || currentRoute === 'public-profile' ? (
+        <FogslyProfilePage navigate={navigate} currentUser={currentUser} targetUserId={profileTargetUserId} />
       ) : currentRoute === 'fog-jobs' || currentRoute === 'jobs' ? (
         <JobsExplorer navigate={navigate} currentUser={currentUser} />
       ) : currentRoute === 'events' ? (

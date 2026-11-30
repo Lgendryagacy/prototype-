@@ -20,6 +20,8 @@ import {
   ArrowUpRight,
   ArrowLeft,
   HelpCircle,
+  Image as ImageIcon,
+  BarChart2,
   FileText,
   Tag,
   ChevronDown,
@@ -185,6 +187,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
 
   const [feedSortBy, setFeedSortBy] = useState<CommunitySortBy>('relevant');
   const [feedTypeFilter, setFeedTypeFilter] = useState<'all' | CommunityPostType>('all');
+  const [showAllTopics, setShowAllTopics] = useState(false);
   const [isFeedHydrating, setIsFeedHydrating] = useState<boolean>(true);
   const [searchFocused, setSearchFocused] = useState(false);
   const isPreviewMode = false;
@@ -3226,8 +3229,8 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                     <button
                       type="button"
                       onClick={() => {
-                        setActiveSection('settings');
                         setUserMenuOpen(false);
+                        navigate('profile');
                       }}
                       className="w-full flex items-center gap-2.5 px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                     >
@@ -3466,6 +3469,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
               onRequestCustomCategory={() => openComposerWithOptions()}
               onOpenNotifications={() => setNotifOpen((v) => !v)}
               onOpenSignIn={() => setSignInModalOpen(true)}
+              onOpenFullProfile={() => navigate('profile')}
             />
           </div>
 
@@ -3618,15 +3622,15 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                     </button>
                   </div>
 
-                  {/* Quick Topic Filter Strip */}
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {/* Quick Topic Filter Strip (Expandable, never clipped mid-word) */}
+                  <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
                     <button
                       type="button"
                       onClick={() => {
                         setSelectedCategory('All');
                         setVisibleCount(PAGE_SIZE);
                       }}
-                      className={`px-3 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 border transition-colors ${
                         selectedCategory === 'All'
                           ? 'bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] border-[#081440] dark:border-[#489FFF]'
                           : 'bg-[#F8FAFC] dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-[#E5EAF2] dark:border-slate-700 hover:border-[#489FFF]'
@@ -3636,7 +3640,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                     </button>
                     {categoriesWithCounts
                       .filter((c) => c.status === 'active')
-                      .slice(0, 6)
+                      .slice(0, showAllTopics ? undefined : 5)
                       .map((cat) => (
                         <button
                           key={cat.id}
@@ -3645,7 +3649,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                             setSelectedCategory(cat.name);
                             setVisibleCount(PAGE_SIZE);
                           }}
-                          className={`px-3 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                          className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 border transition-colors ${
                             selectedCategory === cat.name
                               ? 'bg-[#081440] dark:bg-[#489FFF] text-white dark:text-[#081440] border-[#081440] dark:border-[#489FFF]'
                               : 'bg-[#F8FAFC] dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-[#E5EAF2] dark:border-slate-700 hover:border-[#489FFF]'
@@ -3655,8 +3659,80 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                           {cat.postsCount > 0 ? ` (${cat.postsCount})` : ''}
                         </button>
                       ))}
+                    {categoriesWithCounts.filter((c) => c.status === 'active').length > 5 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllTopics((v) => !v)}
+                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#2563EB] dark:text-[#489FFF] hover:bg-[#EFF6FF] dark:hover:bg-[#13223F] transition-colors whitespace-nowrap"
+                      >
+                        {showAllTopics ? 'Show fewer' : `+${categoriesWithCounts.filter((c) => c.status === 'active').length - 5} more`}
+                      </button>
+                    )}
                   </div>
                 </motion.section>
+
+                {/* LinkedIn-Style Inline Quick-Post Launcher */}
+                <section
+                  aria-label="Start a post"
+                  className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-4 shadow-[0_1px_2px_rgba(8,20,64,0.03)] space-y-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => navigate('profile')}
+                      aria-label="Open your FOGSLY profile"
+                      className="shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+                    >
+                      <img
+                        src={currentAuthorObj.avatar}
+                        alt={currentAuthorObj.name}
+                        referrerPolicy="no-referrer"
+                        className="w-10 h-10 rounded-full object-cover border border-[#E5EAF2] dark:border-slate-700"
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openComposerWithOptions({ type: 'discussion' })}
+                      className="flex-1 text-left px-4 py-2.5 rounded-full bg-[#F5F7FB] dark:bg-slate-900 border border-[#E5EAF2] dark:border-slate-700 hover:border-[#2563EB] dark:hover:border-[#489FFF] text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 transition-colors min-h-[44px]"
+                    >
+                      Share a win, ask a question, or attach a Fog Job / Event...
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => openComposerWithOptions({ type: 'discussion', autoPhoto: true })}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 hover:bg-[#EFF6FF] dark:hover:bg-[#13223F] border border-[#E5EAF2] dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors min-h-[40px]"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#489FFF]" />
+                      <span>Photo / Media</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openComposerWithOptions({ type: 'question' })}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 hover:bg-[#EFF6FF] dark:hover:bg-[#13223F] border border-[#E5EAF2] dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors min-h-[40px]"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <span>Ask Question</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openComposerWithOptions({ type: 'poll' })}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 hover:bg-[#EFF6FF] dark:hover:bg-[#13223F] border border-[#E5EAF2] dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors min-h-[40px]"
+                    >
+                      <BarChart2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                      <span>Create Poll</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openComposerWithOptions({ type: 'discussion', picker: 'fog-jobs' })}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 hover:bg-[#EFF6FF] dark:hover:bg-[#13223F] border border-[#E5EAF2] dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors min-h-[40px]"
+                    >
+                      <Briefcase className="w-3.5 h-3.5 text-[#081440] dark:text-[#489FFF]" />
+                      <span>Attach Job</span>
+                    </button>
+                  </div>
+                </section>
 
                 {/* Member Pending & Draft Posts Quick Status Strip */}
                 {(sidebarCounts.pendingMyPosts > 0 || sidebarCounts.draftMyPosts > 0) && (
@@ -3727,9 +3803,10 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                 )}
 
                 {/* Feed Tabs & Filters Bar */}
-                <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-2 shadow-[0_1px_2px_rgba(8,20,64,0.03)] space-y-2 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-2">
-                  {/* Desktop 1-click Segmented Feed Tabs */}
-                  <div className="hidden sm:flex items-center gap-1 overflow-x-auto no-scrollbar">
+                <div className="bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl p-2.5 shadow-[0_1px_2px_rgba(8,20,64,0.03)] space-y-2">
+                  {/* Desktop 1-click Segmented Feed Tabs (flex-wrap prevents any clipping) */}
+                  <div className="hidden sm:flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1">
                     {(
                       [
                         { id: 'for-you', label: 'For You', icon: Sparkles },
@@ -3760,10 +3837,42 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
                         </button>
                       );
                     })}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <select
+                        aria-label="Filter by post type (desktop)"
+                        value={feedTypeFilter}
+                        onChange={(e) => {
+                          setFeedTypeFilter(e.target.value as 'all' | CommunityPostType);
+                          setVisibleCount(PAGE_SIZE);
+                        }}
+                        className="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
+                      >
+                        <option value="all">All types</option>
+                        <option value="question">Questions</option>
+                        <option value="poll">Polls</option>
+                        <option value="discussion">Discussions</option>
+                        <option value="knowledge_sharing">Knowledge</option>
+                      </select>
+                      <select
+                        aria-label="Sort feed posts (desktop)"
+                        value={feedSortBy}
+                        onChange={(e) => {
+                          setFeedSortBy(e.target.value as CommunitySortBy);
+                          setVisibleCount(PAGE_SIZE);
+                        }}
+                        className="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-[#081440] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#489FFF]"
+                      >
+                        <option value="relevant">Relevant</option>
+                        <option value="recent">Recent</option>
+                        <option value="top">Top</option>
+                      </select>
+                    </div>
                   </div>
 
                   {/* Mobile Feed View Select + Type & Sort Controls */}
-                  <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 shrink-0">
+                  <div className="grid grid-cols-3 sm:hidden gap-1.5 shrink-0">
                     <select
                       aria-label="Feed view"
                       value={activeFeedTab}
@@ -4353,6 +4462,7 @@ export default function CommunityPage({ navigate, currentUser, onLogout }: Commu
           })
         }
         onOpenPost={openPostInFeed}
+        onOpenFullProfile={(m) => navigate(`profile?user=${encodeURIComponent(m.id)}`)}
       />
 
       {/* Sign In Modal (Reuses existing FOGSLY authService) */}

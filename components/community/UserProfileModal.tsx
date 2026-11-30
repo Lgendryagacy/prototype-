@@ -38,6 +38,7 @@ interface UserProfileModalProps {
   onToggleBlock: (targetUserId: string) => void;
   onReportUser: (member: CommunityAuthor) => void;
   onOpenPost: (postId: string) => void;
+  onOpenFullProfile?: (member: CommunityAuthor) => void;
 }
 
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({
@@ -57,6 +58,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   onToggleBlock,
   onReportUser,
   onOpenPost,
+  onOpenFullProfile,
 }) => {
   const [tab, setTab] = useState<'posts' | 'comments'>('posts');
 
@@ -119,18 +121,32 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         className="w-full max-w-xl bg-white dark:bg-[#0D1527] border border-[#E5EAF2] dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#E5EAF2] dark:border-slate-800 flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-[#E5EAF2] dark:border-slate-800 flex items-center justify-between gap-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             FOGSLY Community Profile
           </span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close profile dialog"
-            className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {onOpenFullProfile && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenFullProfile(member);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-[#EFF6FF] dark:bg-[#13223F] text-[#2563EB] dark:text-[#489FFF] text-[11px] font-semibold hover:bg-[#DBEAFE] dark:hover:bg-[#1E3A5F] transition-colors"
+              >
+                Open Full Profile →
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close profile dialog"
+              className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         <div className="p-5 space-y-5 overflow-y-auto flex-1">
